@@ -29,7 +29,7 @@ export default async function ServiceTypesPage() {
   ]);
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-5 px-[26px] pb-10 pt-5">
       <p className="text-sm text-stone-400">
         Each kind of job a technician does. A service type holds what they see
         on screen, what they record, and the procedure they work through.

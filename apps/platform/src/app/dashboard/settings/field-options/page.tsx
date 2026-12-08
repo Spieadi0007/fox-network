@@ -11,7 +11,7 @@ export default async function FieldOptionsPage() {
   const { data: options } = await getFieldOptions(user.organizationId);
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-5 px-[26px] pb-10 pt-5">
       <p className="text-sm text-stone-400">Configure which options appear in Country, Timezone, and Category dropdowns. If none are configured, default options are used.</p>
       <FieldOptionsManager options={options ?? []} />
     </div>

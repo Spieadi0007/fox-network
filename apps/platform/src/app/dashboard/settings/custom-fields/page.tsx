@@ -14,7 +14,7 @@ export default async function CustomFieldsPage() {
   ]);
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-5 px-[26px] pb-10 pt-5">
       <p className="text-sm text-stone-400">Define custom fields for each module. These fields appear in create/edit forms and detail views.</p>
       <CustomFieldsManager definitions={definitions ?? []} overrides={overrides ?? []} />
     </div>

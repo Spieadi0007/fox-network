@@ -22,16 +22,17 @@ export default async function ProjectsPage() {
   const canCreate = user.role === "admin" || user.role === "manager";
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-5 px-[26px] pb-10 pt-[22px]">
       <PageHeader
         title="Projects"
+        count={projects?.length ?? 0}
         description="Track deployments, surveys, and maintenance campaigns."
         action={
           <div className="flex items-center gap-2">
             <FeatureTips userRole={user.role} />
             {canCreate ? (
               <Link href="/dashboard/projects/new">
-                <Button className="h-10 rounded-xl bg-stone-900 px-5 text-sm text-white hover:bg-stone-800">
+                <Button className="h-9 rounded-lg bg-stone-900 px-3.5 text-[13px] font-semibold text-white hover:bg-stone-800">
                   <Plus className="mr-1.5 h-4 w-4" />
                   Add Project
                 </Button>
@@ -49,7 +50,7 @@ export default async function ProjectsPage() {
           action={
             canCreate ? (
               <Link href="/dashboard/projects/new">
-                <Button className="h-10 rounded-xl bg-stone-900 px-5 text-sm text-white hover:bg-stone-800">
+                <Button className="h-9 rounded-lg bg-stone-900 px-3.5 text-[13px] font-semibold text-white hover:bg-stone-800">
                   <Plus className="mr-1.5 h-4 w-4" />
                   Add Project
                 </Button>

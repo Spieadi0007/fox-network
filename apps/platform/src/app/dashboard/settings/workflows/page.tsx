@@ -15,7 +15,7 @@ export default async function WorkflowsPage() {
   ]);
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-5 px-[26px] pb-10 pt-5">
       <p className="text-sm text-stone-400">
         Define action templates scoped by client, country, and project type. When a project is created, matching templates automatically generate actions. Country-specific templates take priority over &ldquo;All Countries&rdquo; templates.
       </p>
