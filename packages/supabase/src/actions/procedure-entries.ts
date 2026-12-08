@@ -45,6 +45,9 @@ export type ProcedureEntryInput = {
   answers: StepAnswer[];
 };
 
+const SAVE_FAILED =
+  "We couldn't save this visit. Check your connection and try again — your answers are kept on this phone.";
+
 export async function submitProcedureEntry(input: ProcedureEntryInput) {
   const supabase = await createServerClient();
   const {
@@ -62,6 +65,22 @@ export async function submitProcedureEntry(input: ProcedureEntryInput) {
     .single();
   const orgId: string | undefined = profile?.organization_id;
   if (!orgId) return { error: { message: "No organization." } };
+
+  // The page hides the runner once a visit closes the work order, but a
+  // second tab or a page left open can still submit. A closed job takes no
+  // more visits.
+  const { data: current } = await db
+    .from("actions")
+    .select("status")
+    .eq("id", input.actionId)
+    .maybeSingle();
+  if (current?.status === "completed" || current?.status === "cancelled") {
+    return {
+      error: {
+        message: `This work order is already ${current.status}, so this visit was not saved again.`,
+      },
+    };
+  }
 
   // Guard here as well as in the browser: a failed step without an
   // explanation is rejected by a CHECK constraint, and a round trip that
@@ -100,7 +119,11 @@ export async function submitProcedureEntry(input: ProcedureEntryInput) {
     .select("id")
     .single();
 
-  if (entryError) return { error: entryError };
+  // Raw database messages mean nothing on site; log them, show a sentence.
+  if (entryError) {
+    console.error("submitProcedureEntry: entry insert failed", entryError.message);
+    return { error: { message: SAVE_FAILED } };
+  }
 
   if (input.answers.length > 0) {
     const { error: stepError } = await db.from("action_entry_steps").insert(
@@ -128,7 +151,8 @@ export async function submitProcedureEntry(input: ProcedureEntryInput) {
     if (stepError) {
       // Don't strand an entry with no answers attached to it.
       await db.from("action_entries").delete().eq("id", entry.id);
-      return { error: stepError };
+      console.error("submitProcedureEntry: answers insert failed", stepError.message);
+      return { error: { message: SAVE_FAILED } };
     }
   }
 

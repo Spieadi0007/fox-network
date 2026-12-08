@@ -28,10 +28,14 @@ export default async function TechnicianLayout({
 
   return (
     <div className="min-h-screen bg-stone-100">
-      {/* Mobile-first: constrain to a phone-ish column */}
-      <div className="mx-auto min-h-screen max-w-md bg-stone-50 shadow-xl">
-        <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/90 backdrop-blur-md">
-          <div className="flex items-center justify-between px-5 py-3.5">
+      {/* Mobile-first: constrain to a phone-ish column.
+          The header gets a fixed height (3.25rem plus its 1px border) published
+          as --tech-header-h, so anything else sticky on these pages — the
+          procedure progress bar — can sit just under it instead of sliding
+          over it. Change both together. */}
+      <div className="mx-auto min-h-screen max-w-md bg-stone-50 shadow-xl [--tech-header-h:calc(3.25rem+1px)]">
+        <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/90 backdrop-blur-md">
+          <div className="flex h-13 items-center justify-between px-5">
             <Link href="/technician" className="flex items-center gap-2">
               <img src="/fox-logo.png" alt="Fox" className="h-6 w-6" />
               <span className="font-[family-name:var(--font-heading)] text-sm font-bold tracking-[-0.03em] text-stone-900">
