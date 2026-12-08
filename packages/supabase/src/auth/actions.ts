@@ -441,3 +441,108 @@ export async function completeClientSetup(formData: FormData) {
 
   redirect("/client/dashboard");
 }
+
+// --- Password reset ---
+
+/**
+ * Where each side's reset journey lives. Clients and staff sign in on
+ * different pages (and usually different subdomains), so the link in the
+ * email must bring each back to their own side.
+ */
+const RESET_PAGES = {
+  client: { update: "/client/update-password", home: "/client/dashboard" },
+  staff: { update: "/update-password", home: "/dashboard" },
+} as const;
+
+type ResetScope = keyof typeof RESET_PAGES;
+
+function resetScope(formData: FormData): ResetScope {
+  return formData.get("scope") === "client" ? "client" : "staff";
+}
+
+export type ResetRequestState = { sent: true } | { error: string } | null;
+
+/**
+ * Email a password-reset link.
+ *
+ * The answer is the same whether or not an account exists for the address:
+ * saying "no such account" would let anyone check which addresses are
+ * customers of ours. Real failures are logged for us instead.
+ *
+ * The link goes through /auth/callback, which exchanges its code for a
+ * session on the host the request started on (see getAppOrigin), then on to
+ * the page where the new password is chosen.
+ */
+export async function requestPasswordReset(
+  _prev: ResetRequestState,
+  formData: FormData,
+): Promise<ResetRequestState> {
+  const email = ((formData.get("email") as string) || "").trim();
+  if (!email || !email.includes("@")) {
+    return { error: "Enter the email address you sign in with." };
+  }
+
+  const pages = RESET_PAGES[resetScope(formData)];
+  const supabase = await createServerClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${await getAppOrigin()}/auth/callback?next=${encodeURIComponent(pages.update)}`,
+  });
+
+  if (error) {
+    console.error("requestPasswordReset failed:", error.message);
+  }
+
+  return { sent: true };
+}
+
+export type UpdatePasswordState = { error: string; expired?: boolean } | null;
+
+/**
+ * Set a new password for the account the reset link signed in.
+ *
+ * By the time this runs, /auth/callback has turned the emailed code into a
+ * session, so updateUser knows whose password it is. No session means the
+ * link was old, already used, or opened in a different browser from the one
+ * that asked for it.
+ */
+export async function updatePassword(
+  _prev: UpdatePasswordState,
+  formData: FormData,
+): Promise<UpdatePasswordState> {
+  const password = (formData.get("password") as string) || "";
+  const confirm = (formData.get("confirm") as string) || "";
+  const pages = RESET_PAGES[resetScope(formData)];
+
+  if (password.length < 8) {
+    return { error: "Choose a password of at least 8 characters." };
+  }
+  if (password !== confirm) {
+    return { error: "The two passwords don't match." };
+  }
+
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return {
+      error:
+        "This reset link has expired or has already been used. Request a new one and open it in this browser.",
+      expired: true,
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error("updatePassword failed:", error.code ?? "", error.message);
+    if (error.code === "same_password") {
+      return { error: "That's your current password. Choose a different one." };
+    }
+    if (error.code === "weak_password") {
+      return { error: "That password is too easy to guess. Choose a longer or less common one." };
+    }
+    return { error: "We couldn't update your password. Please try again in a moment." };
+  }
+
+  redirect(`${pages.home}?success=${encodeURIComponent("Your password has been updated.")}`);
+}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { MailCheck } from "lucide-react";
 import { GridBackground } from "@/components/grid-background";
 import {
   signUpClient,
@@ -52,8 +53,8 @@ function SignUpForm() {
             One last thing
           </h1>
           <p className="mt-2 text-sm text-portal-dim">
-            What should we call your workspace? You can change it later in
-            settings.
+            What&apos;s your company called? It&apos;s the name our team will
+            see on your requests.
           </p>
 
           {error && (
@@ -92,21 +93,50 @@ function SignUpForm() {
     );
   }
 
+  // Signed up with a password: the account exists but needs confirming. The
+  // form used to stay on screen under the notice, which read as if it still
+  // wanted filling in; a finished step should look finished.
+  if (success) {
+    return (
+      <div className="relative z-10 w-full max-w-md">
+        <Wordmark />
+
+        <div className="rounded-2xl border border-portal-border bg-portal-surface p-8 text-center shadow-xl shadow-[rgba(32,31,28,0.06)] backdrop-blur-xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-portal-good-border bg-portal-good-bg text-portal-good">
+            <MailCheck className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 font-[family-name:var(--font-heading)] text-2xl font-bold tracking-tight text-portal-text">
+            Check your email
+          </h1>
+          <p role="status" className="mt-2 text-sm text-portal-dim">
+            We&apos;ve sent you a link to confirm your account. Open it to
+            finish signing up, then sign in.
+          </p>
+          <Link
+            href="/client/signin"
+            className="mt-6 inline-flex w-full items-center justify-center rounded-full bg-portal-text px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-black"
+          >
+            Go to sign in
+          </Link>
+        </div>
+
+        <p className="mt-6 text-center text-sm text-portal-dim">
+          Nothing arrived? Check your spam folder, or{" "}
+          <Link
+            href="/client/signup"
+            className="font-semibold text-portal-accent transition-colors hover:text-portal-text"
+          >
+            try again
+          </Link>
+          .
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="relative z-10 w-full max-w-md">
-      <Link
-        href="/"
-        className="group mb-8 flex items-center justify-center gap-1.5"
-      >
-        <img
-          src="/fox-logo.png"
-          alt="Fox"
-          className="h-8 w-8 transition-transform duration-300 group-hover:rotate-[-4deg]"
-        />
-        <span className="font-[family-name:var(--font-heading)] text-[17px] font-bold tracking-[-0.03em] text-portal-text">
-          Fox<span className="text-fox-orange">Network</span>
-        </span>
-      </Link>
+      <Wordmark />
 
       <div className="rounded-2xl border border-portal-border bg-portal-surface p-8 shadow-xl shadow-[rgba(32,31,28,0.06)] backdrop-blur-xl">
         <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold tracking-tight text-portal-text">
@@ -119,11 +149,6 @@ function SignUpForm() {
         {error && (
           <div className="mt-4 rounded-xl border border-portal-bad-border bg-portal-bad-bg px-4 py-3 text-sm font-medium text-portal-bad">
             {error}
-          </div>
-        )}
-        {success && (
-          <div className="mt-4 rounded-xl border border-portal-good-border bg-portal-good-bg px-4 py-3 text-sm font-medium text-portal-good">
-            {success}
           </div>
         )}
 

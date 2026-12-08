@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { createServerClient } from "../client/server";
 
 const BUCKET = "invoices";
-const PAGE = "/client/invoices";
 
 export type ClientInvoice = {
   id: string;
@@ -100,8 +99,13 @@ export async function getClientInvoices(): Promise<{
   return { invoices, totals };
 }
 
-export async function downloadInvoice(formData: FormData) {
-  const id = formData.get("id") as string;
+/**
+ * A short-lived link to an invoice's PDF, for the portal to open in a new
+ * tab. Returned rather than redirected to, so the portal itself stays put.
+ */
+export async function downloadInvoice(
+  id: string,
+): Promise<{ url: string } | { error: string }> {
   const { db, orgId } = await requireOrg();
 
   const { data: invoice } = await db
@@ -112,7 +116,7 @@ export async function downloadInvoice(formData: FormData) {
     .maybeSingle();
 
   if (!invoice?.pdf_path) {
-    redirect(`${PAGE}?error=There+is+no+PDF+for+that+invoice`);
+    return { error: "There is no PDF for that invoice yet." };
   }
 
   const { data: signed, error } = await db.storage
@@ -120,10 +124,11 @@ export async function downloadInvoice(formData: FormData) {
     .createSignedUrl(invoice.pdf_path, 60);
 
   if (error || !signed?.signedUrl) {
-    redirect(
-      `${PAGE}?error=${encodeURIComponent(error?.message ?? "Could not open that invoice")}`
-    );
+    // Storage errors are written for developers; log the detail, show a
+    // sentence the client can act on.
+    console.error("downloadInvoice: signing failed:", error?.message ?? "no URL returned");
+    return { error: "We couldn't open that invoice. Please try again in a moment." };
   }
 
-  redirect(signed.signedUrl);
+  return { url: signed.signedUrl };
 }

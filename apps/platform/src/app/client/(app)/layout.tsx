@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { getAuthUser } from "@/lib/auth";
-import { ClientSidebar } from "./client-sidebar";
+import { ClientMobileNav, ClientSidebar } from "./client-sidebar";
 
 export default async function ClientDashboardLayout({
   children,
@@ -22,15 +22,18 @@ export default async function ClientDashboardLayout({
     .eq("id", user.organizationId)
     .single();
 
+  const orgName = (org?.name as string) ?? "Your company";
+
   return (
     <div className="flex min-h-screen bg-portal-bg text-portal-text">
-      <ClientSidebar
-        email={user.email}
-        orgName={(org?.name as string) ?? "Your company"}
-      />
-      <main className="min-w-0 flex-1 px-6 py-10 sm:px-10 lg:py-14">
-        <div className="mx-auto max-w-[1180px]">{children}</div>
-      </main>
+      <ClientSidebar email={user.email} orgName={orgName} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ClientMobileNav email={user.email} orgName={orgName} />
+        {/* Phones get a narrower gutter: 40px a side is a fifth of the screen. */}
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-10 lg:px-10 lg:py-14">
+          <div className="mx-auto max-w-[1180px]">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }

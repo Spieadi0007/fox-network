@@ -1,12 +1,17 @@
-import { getClientInvoices } from "@fox/supabase/actions/client-invoices";
-import { downloadInvoice } from "@fox/supabase/actions/client-invoices";
-import { SubmitButton } from "@/components/ui/submit-button";
+import {
+  downloadInvoice,
+  getClientInvoices,
+} from "@fox/supabase/actions/client-invoices";
+import { formatDay, formatMoney } from "@/lib/format";
+import { DownloadButton } from "../download-button";
 import {
   EmptyState,
   Notice,
   PageHeader,
   StatusPill,
   buttonSecondary,
+  tableCls,
+  tableWrapCls,
   theadCls,
   thCls,
   type Tone,
@@ -26,23 +31,9 @@ const STATUS_LABEL: Record<string, string> = {
   void: "Cancelled",
 };
 
+// Invoices store cents, and an amount owed is always shown to the cent.
 function money(cents: number, currency: string) {
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-  }).format(cents / 100);
-}
-
-function formatDate(date: string | null) {
-  if (!date) return null;
-  // Date-only strings must not go through a timezone-shifting parse.
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return formatMoney(cents, { cents: true, currency, decimals: 2 }) ?? "—";
 }
 
 export default async function InvoicesPage({
@@ -86,8 +77,8 @@ export default async function InvoicesPage({
           body="Invoices appear here once we raise them. Nothing is owed right now."
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-portal-border bg-portal-surface">
-          <table className="w-full min-w-[640px]">
+        <div className={tableWrapCls}>
+          <table className={`${tableCls} min-w-[640px]`}>
             <thead className={theadCls}>
               <tr>
                 <th className={thCls}>Invoice</th>
@@ -114,10 +105,10 @@ export default async function InvoicesPage({
                       )}
                     </td>
                     <td className="px-5 py-4 text-xs text-portal-dim">
-                      {formatDate(invoice.issued_on)}
+                      {formatDay(invoice.issued_on)}
                     </td>
                     <td className="px-5 py-4 text-xs text-portal-dim">
-                      {formatDate(invoice.due_on) ?? "—"}
+                      {formatDay(invoice.due_on) ?? "—"}
                     </td>
                     <td className="px-5 py-4">
                       <StatusPill tone={STATUS_TONE[state]} size="sm">
@@ -125,7 +116,7 @@ export default async function InvoicesPage({
                       </StatusPill>
                       {invoice.paid_on && (
                         <p className="mt-1 text-[11px] text-portal-muted">
-                          {formatDate(invoice.paid_on)}
+                          Paid {formatDay(invoice.paid_on)}
                         </p>
                       )}
                     </td>
@@ -140,15 +131,14 @@ export default async function InvoicesPage({
                     </td>
                     <td className="px-5 py-4 text-right">
                       {invoice.has_pdf && (
-                        <form action={downloadInvoice}>
-                          <input type="hidden" name="id" value={invoice.id} />
-                          <SubmitButton
-                            pendingLabel="Opening…"
-                            className={buttonSecondary}
-                          >
-                            PDF
-                          </SubmitButton>
-                        </form>
+                        <DownloadButton
+                          id={invoice.id}
+                          action={downloadInvoice}
+                          className={buttonSecondary}
+                          label={`Download invoice ${invoice.reference} as PDF`}
+                        >
+                          PDF
+                        </DownloadButton>
                       )}
                     </td>
                   </tr>

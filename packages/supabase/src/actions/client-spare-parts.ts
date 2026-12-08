@@ -79,21 +79,41 @@ export async function getClientSpareParts(): Promise<ClientSparePart[]> {
   }));
 }
 
-export async function addClientSparePart(formData: FormData) {
+/**
+ * What the add-part form gets back when a submit does not go through: the
+ * message, and what was typed so the form can put it back. A redirect with
+ * ?error= used to reload the page and empty the form. The picture cannot be
+ * handed back (a file input can't be refilled), so the form keeps its own
+ * copy of that.
+ */
+export type SparePartFormState = {
+  error: string;
+  values: { name: string; part_number: string; quantity: string; notes: string };
+  /** A picture was attached, and will need choosing again. */
+  hadImage: boolean;
+} | null;
+
+export async function addClientSparePart(
+  _prev: SparePartFormState,
+  formData: FormData,
+): Promise<SparePartFormState> {
   const name = ((formData.get("name") as string) || "").trim();
   const partNumber = ((formData.get("part_number") as string) || "").trim();
   const quantityRaw = ((formData.get("quantity") as string) || "").trim();
   const notes = ((formData.get("notes") as string) || "").trim();
   const image = formData.get("image") as File | null;
 
-  const fail = (message: string) =>
-    redirect(`${PAGE}?error=${encodeURIComponent(message)}`);
+  const fail = (error: string): SparePartFormState => ({
+    error,
+    values: { name, part_number: partNumber, quantity: quantityRaw, notes },
+    hadImage: !!image && image.size > 0,
+  });
 
-  if (!name) fail("Give the part a name.");
+  if (!name) return fail("Give the part a name.");
 
   const quantity = quantityRaw === "" ? null : Number(quantityRaw);
   if (quantity !== null && (!Number.isInteger(quantity) || quantity < 0)) {
-    fail("Quantity must be a whole number, or left blank.");
+    return fail("Quantity must be a whole number, or left blank.");
   }
 
   const { db, userId, orgId } = await requireOrg();
@@ -101,10 +121,10 @@ export async function addClientSparePart(formData: FormData) {
   let imagePath: string | null = null;
   if (image && image.size > 0) {
     if (!IMAGE_TYPES.has(image.type)) {
-      fail("The picture must be a PNG or JPEG.");
+      return fail("The picture must be a PNG or JPEG.");
     }
     if (image.size > MAX_BYTES) {
-      fail("That picture is over 32 MB. Use a smaller one.");
+      return fail("That picture is over 32 MB. Use a smaller one.");
     }
 
     const safe = image.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
@@ -114,7 +134,11 @@ export async function addClientSparePart(formData: FormData) {
       .from(BUCKET)
       .upload(imagePath, image, { contentType: image.type, upsert: false });
 
-    if (uploadError) fail(`Could not upload the picture: ${uploadError.message}`);
+    if (uploadError) {
+      // Storage wording is for us, not the client: log it, say it plainly.
+      console.error("addClientSparePart: picture upload failed:", uploadError.message);
+      return fail("We couldn't upload the picture. Please try again in a moment.");
+    }
   }
 
   const { error } = await db.from("client_spare_parts").insert({
@@ -130,7 +154,8 @@ export async function addClientSparePart(formData: FormData) {
   if (error) {
     // Don't leave an image in the bucket that nothing references.
     if (imagePath) await db.storage.from(BUCKET).remove([imagePath]);
-    fail(`Could not save the part: ${error.message}`);
+    console.error("addClientSparePart: saving the part failed:", error.message);
+    return fail("We couldn't save the part. Please try again in a moment.");
   }
 
   revalidatePath(PAGE);
@@ -156,7 +181,12 @@ export async function deleteClientSparePart(formData: FormData) {
     .eq("id", id)
     .eq("organization_id", orgId);
 
-  if (error) redirect(`${PAGE}?error=${encodeURIComponent(error.message)}`);
+  if (error) {
+    console.error("deleteClientSparePart: delete failed:", error.message);
+    redirect(
+      `${PAGE}?error=${encodeURIComponent("We couldn't remove that part. Please try again in a moment.")}`,
+    );
+  }
 
   if (part.image_path) {
     await db.storage.from(BUCKET).remove([part.image_path]);
