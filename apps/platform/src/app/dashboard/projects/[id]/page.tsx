@@ -49,6 +49,7 @@ export default async function ProjectDetailPage({
     <Page>
       <PageHeader
         title={project.name}
+        action={<ProjectDetailClient projectId={project.id} canEdit={canEdit} />}
         badges={
           <>
             {project.code && <CodeChip code={project.code} />}
@@ -66,7 +67,6 @@ export default async function ProjectDetailPage({
         {project.budget != null && <FactChip label="Budget">{euros(project.budget)}</FactChip>}
       </FactChips>
 
-      <ProjectDetailClient projectId={project.id} canEdit={canEdit} />
 
       <Panel title="Details">
         <FieldGrid>

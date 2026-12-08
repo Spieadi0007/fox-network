@@ -49,6 +49,7 @@ export default async function ActionDetailPage({
     <Page>
       <PageHeader
         title={action.name}
+        action={<ActionDetailClient actionId={action.id} canEdit={canEdit} />}
         badges={
           <>
             {action.code && <CodeChip code={action.code} />}
@@ -77,7 +78,6 @@ export default async function ActionDetailPage({
         {technician && <FactChip label="Technician">{technician}</FactChip>}
       </FactChips>
 
-      <ActionDetailClient actionId={action.id} canEdit={canEdit} />
 
       <Visits actionId={action.id} />
 

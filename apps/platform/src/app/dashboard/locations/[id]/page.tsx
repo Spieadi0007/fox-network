@@ -56,6 +56,7 @@ export default async function LocationDetailPage({
     <Page>
       <PageHeader
         title={location.name}
+        action={<LocationDetailClient locationId={location.id} canEdit={canEdit} />}
         badges={
           <>
             {location.code && <CodeChip code={location.code} />}
@@ -71,7 +72,6 @@ export default async function LocationDetailPage({
         <FactChip label="Assets">{assets?.length ?? 0}</FactChip>
       </FactChips>
 
-      <LocationDetailClient locationId={location.id} canEdit={canEdit} />
 
       <Panel title="Details">
         <FieldGrid>

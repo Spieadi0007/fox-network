@@ -43,6 +43,7 @@ export default async function AssetDetailPage({
     <Page>
       <PageHeader
         title={asset.name}
+        action={<AssetDetailClient assetId={asset.id} canEdit={canEdit} />}
         badges={
           <>
             {asset.asset_tag && <CodeChip code={asset.asset_tag} />}
@@ -61,7 +62,6 @@ export default async function AssetDetailPage({
         {asset.warranty_end && <FactChip label="Warranty until">{day(asset.warranty_end)}</FactChip>}
       </FactChips>
 
-      <AssetDetailClient assetId={asset.id} canEdit={canEdit} />
 
       <Panel title="Details">
         <FieldGrid>
