@@ -34,7 +34,7 @@ export async function getAction(id: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any)
     .from("actions")
-    .select("*, projects(name)")
+    .select("*, projects(name), locations(name), assigned_profile:profiles!assigned_to(name, email)")
     .eq("id", id)
     .single();
   return { data, error };

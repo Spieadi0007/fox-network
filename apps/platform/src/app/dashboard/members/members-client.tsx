@@ -184,15 +184,16 @@ export function MembersClient({
   }
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-5 px-[26px] pb-10 pt-[22px]">
       <PageHeader
         title="Members"
+        count={members.length}
         description="Manage your team members and invitations."
         action={
           canInvite ? (
             <Button
               onClick={() => setInviteOpen(true)}
-              className="h-10 rounded-xl bg-stone-900 px-5 text-sm text-white hover:bg-stone-800"
+              className="h-9 rounded-lg bg-stone-900 px-3.5 text-[13px] font-semibold text-white hover:bg-stone-800"
             >
               <UserPlus className="mr-1.5 h-4 w-4" />
               Invite Member
@@ -405,7 +406,7 @@ export function MembersClient({
             canInvite ? (
               <Button
                 onClick={() => setInviteOpen(true)}
-                className="h-10 rounded-xl bg-stone-900 px-5 text-sm text-white hover:bg-stone-800"
+                className="h-9 rounded-lg bg-stone-900 px-3.5 text-[13px] font-semibold text-white hover:bg-stone-800"
               >
                 <UserPlus className="mr-1.5 h-4 w-4" />
                 Invite Member

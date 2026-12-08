@@ -11,7 +11,7 @@ export default async function PartsPage() {
   const { data: parts } = await getParts(user.organizationId, true);
 
   return (
-    <div className="space-y-6 p-8">
+    <div className="space-y-5 px-[26px] pb-10 pt-5">
       <p className="text-sm text-stone-400">
         Spare parts technicians can log against a visit. Importing an SOP
         offers to add any parts it names, so this usually fills itself.

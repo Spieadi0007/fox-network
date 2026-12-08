@@ -5,9 +5,22 @@ import { getFieldDefinitions } from "@fox/supabase/actions/custom-fields";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { CustomFieldsDisplay } from "@/components/custom-fields-renderer";
-import Link from "next/link";
+import {
+  Page,
+  CodeChip,
+  FactChips,
+  FactChip,
+  Panel,
+  FieldGrid,
+  Field,
+  TextBlock,
+} from "@/components/record";
 import { ActionDetailClient } from "./action-detail-client";
 import { Visits } from "./visits";
+
+const when = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : null);
+const euros = (v: number | string | null | undefined) =>
+  v == null ? null : `${Number(v).toLocaleString("fr-FR")} €`;
 
 export default async function ActionDetailPage({
   params,
@@ -30,167 +43,115 @@ export default async function ActionDetailPage({
     user.role === "manager" ||
     (user.role === "technician" && action.assigned_to === user.id);
 
-  return (
-    <div className="space-y-6 p-8">
-      <PageHeader title={action.name} />
+  const technician = action.assigned_profile?.name ?? action.assigned_profile?.email ?? null;
 
-      <ActionDetailClient actionId={action.id} canEdit={canEdit} />
+  return (
+    <Page>
+      <PageHeader
+        title={action.name}
+        action={<ActionDetailClient actionId={action.id} canEdit={canEdit} />}
+        badges={
+          <>
+            {action.code && <CodeChip code={action.code} />}
+            <StatusBadge value={action.status} />
+          </>
+        }
+      />
+
+      <FactChips>
+        <FactChip label="Project" href={`/dashboard/projects/${action.project_id}`}>
+          {action.projects?.name ?? "—"}
+        </FactChip>
+        {action.location_id && action.locations?.name && (
+          <FactChip label="Location" href={`/dashboard/locations/${action.location_id}`}>
+            {action.locations.name}
+          </FactChip>
+        )}
+        {action.asset_id && (
+          <FactChip label="Asset" href={`/dashboard/assets/${action.asset_id}`}>
+            Open
+          </FactChip>
+        )}
+        <FactChip label="Priority">
+          <span className="capitalize">{action.priority}</span>
+        </FactChip>
+        {technician && <FactChip label="Technician">{technician}</FactChip>}
+      </FactChips>
+
 
       <Visits actionId={action.id} />
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Project</h3>
-              <p className="mt-1">
-                <Link
-                  href={`/dashboard/projects/${action.project_id}`}
-                  className="text-fox-orange hover:underline"
-                >
-                  {action.projects?.name ?? "—"}
-                </Link>
-              </p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Type</h3>
-              <p className="mt-1 capitalize text-stone-900">
-                {action.action_type.replace(/_/g, " ")}
-              </p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Status</h3>
-              <div className="mt-1">
-                <StatusBadge value={action.status} />
+      <Panel title="Details">
+        <FieldGrid>
+          <Field label="Type">
+            <span className="capitalize">{action.action_type?.replace(/_/g, " ")}</span>
+          </Field>
+          <Field label="Category">
+            {action.category && <span className="capitalize">{action.category}</span>}
+          </Field>
+          <Field label="Due date">{when(action.due_date)}</Field>
+          <Field label="Technician">{technician}</Field>
+          <Field label="Description of the issue" full>
+            {action.description && <TextBlock>{action.description}</TextBlock>}
+          </Field>
+          {action.tags?.length > 0 && (
+            <Field label="Tags" full>
+              <div className="flex flex-wrap gap-1.5">
+                {action.tags.map((tag: string) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-600"
+                  >
+                    {tag}
+                  </span>
+                ))}
               </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Priority</h3>
-              <div className="mt-1">
-                <StatusBadge value={action.priority} />
-              </div>
-            </div>
-            {action.category && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Category</h3>
-                <p className="mt-1 capitalize text-stone-900">{action.category}</p>
-              </div>
-            )}
-            {action.due_date && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Due Date</h3>
-                <p className="mt-1 text-stone-900">{new Date(action.due_date).toLocaleString()}</p>
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Scheduled Start</h3>
-              <p className="mt-1 text-stone-900">
-                {action.scheduled_start
-                  ? new Date(action.scheduled_start).toLocaleString()
-                  : "—"}
-              </p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Scheduled End</h3>
-              <p className="mt-1 text-stone-900">
-                {action.scheduled_end
-                  ? new Date(action.scheduled_end).toLocaleString()
-                  : "—"}
-              </p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Actual Start</h3>
-              <p className="mt-1 text-stone-900">
-                {action.actual_start
-                  ? new Date(action.actual_start).toLocaleString()
-                  : "—"}
-              </p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Actual End</h3>
-              <p className="mt-1 text-stone-900">
-                {action.actual_end
-                  ? new Date(action.actual_end).toLocaleString()
-                  : "—"}
-              </p>
-            </div>
-            {action.estimated_duration_min != null && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Est. Duration</h3>
-                <p className="mt-1 text-stone-900">{action.estimated_duration_min} min</p>
-              </div>
-            )}
-            {action.actual_duration_min != null && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Actual Duration</h3>
-                <p className="mt-1 text-stone-900">{action.actual_duration_min} min</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+            </Field>
+          )}
+        </FieldGrid>
+      </Panel>
 
-      {/* Cost */}
+      <Panel title="Schedule">
+        <FieldGrid>
+          <Field label="Scheduled start">{when(action.scheduled_start)}</Field>
+          <Field label="Scheduled end">{when(action.scheduled_end)}</Field>
+          <Field label="Actual start">{when(action.actual_start)}</Field>
+          <Field label="Actual end">{when(action.actual_end)}</Field>
+          <Field label="Estimated duration">
+            {action.estimated_duration_min != null && `${action.estimated_duration_min} min`}
+          </Field>
+          <Field label="Actual duration">
+            {action.actual_duration_min != null && `${action.actual_duration_min} min`}
+          </Field>
+        </FieldGrid>
+      </Panel>
+
       {(action.estimated_cost != null || action.actual_cost != null) && (
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <div className="grid grid-cols-2 gap-4">
-            {action.estimated_cost != null && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Estimated Cost</h3>
-                <p className="mt-1 text-stone-900">${Number(action.estimated_cost).toLocaleString()}</p>
-              </div>
-            )}
-            {action.actual_cost != null && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Actual Cost</h3>
-                <p className="mt-1 text-stone-900">${Number(action.actual_cost).toLocaleString()}</p>
-              </div>
-            )}
-          </div>
-        </div>
+        <Panel title="Cost">
+          <FieldGrid>
+            <Field label="Estimated cost excl. VAT">{euros(action.estimated_cost)}</Field>
+            <Field label="Actual cost excl. VAT">{euros(action.actual_cost)}</Field>
+          </FieldGrid>
+        </Panel>
       )}
 
-      {action.tags && action.tags.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {action.tags.map((tag: string) => (
-            <span key={tag} className="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600">
-              {tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {action.description && (
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <h3 className="text-sm font-medium text-stone-500">Description</h3>
-          <p className="mt-1 whitespace-pre-wrap text-stone-700">
-            {action.description}
-          </p>
-        </div>
-      )}
-
-      {action.notes && (
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <h3 className="text-sm font-medium text-stone-500">Notes</h3>
-          <p className="mt-1 whitespace-pre-wrap text-stone-700">{action.notes}</p>
-        </div>
-      )}
-
-      {action.completion_notes && (
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <h3 className="text-sm font-medium text-stone-500">Completion Notes</h3>
-          <p className="mt-1 whitespace-pre-wrap text-stone-700">{action.completion_notes}</p>
-        </div>
+      {(action.notes || action.completion_notes) && (
+        <Panel title="Notes">
+          <FieldGrid>
+            <Field label="Notes" full>
+              {action.notes && <TextBlock>{action.notes}</TextBlock>}
+            </Field>
+            <Field label="Resolution notes (technician)" full>
+              {action.completion_notes && <TextBlock>{action.completion_notes}</TextBlock>}
+            </Field>
+          </FieldGrid>
+        </Panel>
       )}
 
       <CustomFieldsDisplay
         definitions={fieldDefs ?? []}
         values={(action.custom_fields as Record<string, unknown>) ?? {}}
       />
-    </div>
+    </Page>
   );
 }

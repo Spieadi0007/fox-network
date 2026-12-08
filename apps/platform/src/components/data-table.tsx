@@ -1278,14 +1278,14 @@ export function DataTable<T extends Record<string, unknown>>({
               placeholder={searchPlaceholder}
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-              className="h-11 max-w-sm rounded-xl border-stone-200 px-4 text-sm shadow-none placeholder:text-stone-400"
+              className="h-9 max-w-xs rounded-lg border-stone-200 px-3 text-[13px] shadow-none placeholder:text-stone-400"
             />
           )}
 
           {filterableColumns.length > 0 && (
             <button
               onClick={toggleFilters}
-              className={`inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm transition-colors ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors ${
                 showFilters || activeFilterCount > 0
                   ? "border-stone-300 bg-stone-50 text-stone-900"
                   : "border-stone-200 text-stone-500 hover:text-stone-700 hover:border-stone-300"
@@ -1304,7 +1304,7 @@ export function DataTable<T extends Record<string, unknown>>({
           {/* Export CSV */}
           <button
             onClick={openExportDialog}
-            className="inline-flex h-11 items-center gap-2 rounded-xl border border-stone-200 px-4 text-sm text-stone-500 transition-colors hover:text-stone-700 hover:border-stone-300"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 px-3 text-[13px] font-medium text-stone-500 transition-colors hover:text-stone-700 hover:border-stone-300"
           >
             <Download className="h-4 w-4" />
             Export
@@ -1315,7 +1315,7 @@ export function DataTable<T extends Record<string, unknown>>({
               <button
                 ref={btnRef}
                 onClick={() => setShowColPicker(!showColPicker)}
-                className={`inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm transition-colors ${
+                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors ${
                   showColPicker
                     ? "border-stone-300 bg-stone-50 text-stone-900"
                     : "border-stone-200 text-stone-500 hover:text-stone-700 hover:border-stone-300"
@@ -1504,12 +1504,12 @@ export function DataTable<T extends Record<string, unknown>>({
       )}
 
       {/* Table Card */}
-      <div className="rounded-2xl border border-stone-200 bg-white overflow-x-auto max-w-full scrollbar-thin">
+      <div className="rounded-xl border border-stone-200 bg-white overflow-x-auto max-w-full scrollbar-thin">
         <table className="w-full min-w-max text-sm">
           <thead>
-            <tr className="border-b border-stone-100">
+            <tr className="border-b border-stone-200 bg-stone-50/70">
               {bulkActions && (
-                <th className="w-10 px-3 py-3.5">
+                <th className="w-10 px-3 py-2.5">
                   <input
                     type="checkbox"
                     ref={(el) => {
@@ -1529,7 +1529,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 <th
                   key={col.key}
                   onClick={() => handleSort(col.key)}
-                  className="px-5 py-3.5 text-left text-xs font-medium uppercase tracking-wider text-stone-400 cursor-pointer select-none hover:text-stone-600 transition-colors"
+                  className="px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400 cursor-pointer select-none hover:text-stone-600 transition-colors"
                 >
                   <span className="inline-flex items-center gap-1">
                     {col.label}
@@ -1568,14 +1568,14 @@ export function DataTable<T extends Record<string, unknown>>({
                         onRowClick?.(row);
                       }
                     }}
-                    className={`border-b border-stone-50 last:border-0 transition-colors ${
+                    className={`border-b border-stone-100 last:border-0 transition-colors ${
                       isSelected ? "bg-stone-50" : ""
                     } ${
                       onRowClick || bulkActions ? "cursor-pointer hover:bg-stone-50/70" : ""
                     }`}
                   >
                     {bulkActions && (
-                      <td className="w-10 px-3 py-4" onClick={(e) => e.stopPropagation()}>
+                      <td className="w-10 px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={isSelected}
@@ -1585,7 +1585,13 @@ export function DataTable<T extends Record<string, unknown>>({
                       </td>
                     )}
                     {visibleColumns.map((col) => (
-                      <td key={col.key} className="px-5 py-4 text-stone-700 whitespace-nowrap">
+                      <td
+                        key={col.key}
+                        className={`px-3.5 py-2.5 text-[13.5px] text-stone-700 whitespace-nowrap ${
+                          // Record codes read as IDs, monospaced like the design's.
+                          col.key === "code" ? "font-mono text-xs text-stone-500" : ""
+                        }`}
+                      >
                         {col.render ? col.render(row) : (row[col.key] as React.ReactNode) ?? "\u2014"}
                       </td>
                     ))}

@@ -3,6 +3,7 @@
 import { useTransition, useRef, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { CodeChip, FactChip, FactChips } from "@/components/record";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -17,7 +18,7 @@ import { createProject, updateProject } from "@fox/supabase/actions/projects";
 import type { Project, Location, CustomFieldDefinition, FieldRequirementOverride, ConfigurableFieldOption } from "@fox/supabase";
 import { CustomFieldsRenderer, extractCustomFields } from "@/components/custom-fields-renderer";
 import { Field } from "@/components/ui/field";
-import { FolderKanban, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 const fi = "h-12 rounded-xl border-stone-200 px-4 text-sm placeholder:text-stone-400 shadow-none";
 const ft = "data-[size=default]:h-12 rounded-xl border-stone-200 px-4 w-full text-sm shadow-none";
@@ -61,22 +62,7 @@ const DEFAULT_REQUIRED: Record<string, boolean> = {
   priority: true, start_date: true,
 };
 
-function statusColor(s: string) {
-  if (["active", "available", "completed"].includes(s)) return "bg-emerald-50 text-emerald-700";
-  if (["draft", "planned", "pending"].includes(s)) return "bg-amber-50 text-amber-700";
-  if (["in_progress", "scheduled"].includes(s)) return "bg-blue-50 text-blue-700";
-  if (["on_hold", "blocked"].includes(s)) return "bg-orange-50 text-orange-700";
-  if (["cancelled", "retired", "decommissioned"].includes(s)) return "bg-red-50 text-red-700";
-  return "bg-stone-100 text-stone-600";
-}
 
-function priorityColor(p: string) {
-  if (p === "low") return "bg-stone-100 text-stone-600";
-  if (p === "medium") return "bg-blue-50 text-blue-700";
-  if (p === "high") return "bg-amber-50 text-amber-700";
-  if (p === "critical") return "bg-red-50 text-red-700";
-  return "bg-stone-100 text-stone-600";
-}
 
 function formatDate(d: string) {
   if (!d) return "";
@@ -158,112 +144,43 @@ export function ProjectForm({
   }
 
   const locationName = locations.find((l) => l.id === preview.location_id)?.name;
-  const hasTimeline = preview.start_date || preview.end_date;
-  const hasBudget = preview.budget || preview.actual_cost;
-  const pct = Number(preview.completion_percentage) || 0;
 
   return (
-    <div className="p-8 max-w-6xl">
-      <h1 className="text-2xl font-bold tracking-tight font-[family-name:var(--font-heading)] text-stone-900">
-        {isEdit ? "Edit project" : "Create a new project"}
-      </h1>
-      <div className="flex items-center gap-1.5 mt-2 text-sm">
-        <Link href="/dashboard" className="text-stone-600 hover:text-stone-900">Dashboard</Link>
-        <span className="text-stone-300">&middot;</span>
-        <Link href="/dashboard/projects" className="text-stone-600 hover:text-stone-900">Projects</Link>
-        <span className="text-stone-300">&middot;</span>
-        <span className="text-stone-400">{isEdit ? "Edit" : "Create"}</span>
+    <div className="max-w-5xl space-y-4 px-[26px] pb-10 pt-[22px]">
+      <div>
+        <p className="text-xs text-stone-400">
+          <Link href="/dashboard/projects" className="hover:text-stone-700">Projects</Link>
+          <span className="mx-1.5 text-stone-300">/</span>
+          {isEdit ? "Edit" : "New"}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2.5">
+          <h1 className="font-[family-name:var(--font-heading)] text-[22px] font-bold tracking-[-0.01em] text-stone-900">
+            {preview.name || (isEdit ? "Edit project" : "New project")}
+          </h1>
+          {preview.code && <CodeChip code={preview.code} />}
+          {preview.status && (
+            <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium capitalize text-stone-600">
+              {preview.status.replace(/_/g, " ")}
+            </span>
+          )}
+        </div>
       </div>
 
-      <form ref={formRef} onSubmit={handleSubmit} onInput={updatePreview} className="mt-8 grid grid-cols-1 lg:grid-cols-5 gap-6">
-        {/* Left card - live preview */}
-        <div className="lg:col-span-2 lg:sticky lg:top-8 self-start">
-          <div className="rounded-2xl border border-stone-200 bg-white p-6">
-            <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-xl bg-stone-100 flex items-center justify-center shrink-0">
-                <FolderKanban className="h-5 w-5 text-stone-500" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-lg font-semibold text-stone-900 font-[family-name:var(--font-heading)] truncate">
-                  {preview.name || "Untitled project"}
-                </h3>
-                {preview.code && (
-                  <p className="text-xs font-[family-name:var(--font-mono)] text-stone-400 mt-0.5">{preview.code}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 mt-4">
-              {preview.project_type && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 capitalize">
-                  {preview.project_type.replace(/_/g, " ")}
-                </span>
-              )}
-              {preview.status && (
-                <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${statusColor(preview.status)}`}>
-                  {preview.status.replace(/_/g, " ")}
-                </span>
-              )}
-              {preview.priority && (
-                <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${priorityColor(preview.priority)}`}>
-                  {preview.priority}
-                </span>
-              )}
-            </div>
-
-            {locationName && (
-              <div className="mt-4 pt-4 border-t border-stone-100">
-                <p className="text-xs font-medium uppercase tracking-wider text-stone-400 mb-1">Location</p>
-                <p className="text-sm text-stone-700">{locationName}</p>
-              </div>
-            )}
-
-            {hasTimeline && (
-              <div className="mt-4 pt-4 border-t border-stone-100">
-                <p className="text-xs font-medium uppercase tracking-wider text-stone-400 mb-2">Timeline</p>
-                <p className="text-sm text-stone-700">
-                  {preview.start_date ? formatDate(preview.start_date) : "TBD"}
-                  {" — "}
-                  {preview.end_date ? formatDate(preview.end_date) : "TBD"}
-                </p>
-                {pct > 0 && (
-                  <div className="mt-2">
-                    <div className="flex items-center justify-between text-xs text-stone-500 mb-1">
-                      <span>Progress</span>
-                      <span>{pct}%</span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-stone-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-stone-900 transition-all" style={{ width: `${Math.min(pct, 100)}%` }} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {hasBudget && (
-              <div className="mt-4 pt-4 border-t border-stone-100">
-                <p className="text-xs font-medium uppercase tracking-wider text-stone-400 mb-2">Budget</p>
-                <div className="flex gap-4">
-                  {preview.budget && (
-                    <div>
-                      <p className="text-xs text-stone-400">Planned</p>
-                      <p className="text-sm font-medium text-stone-700">${Number(preview.budget).toLocaleString()}</p>
-                    </div>
-                  )}
-                  {preview.actual_cost && (
-                    <div>
-                      <p className="text-xs text-stone-400">Actual</p>
-                      <p className="text-sm font-medium text-stone-700">${Number(preview.actual_cost).toLocaleString()}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+      <form ref={formRef} onSubmit={handleSubmit} onInput={updatePreview} className="space-y-4">
+        {/* What the record will be, updating as the form is filled in. */}
+        <FactChips>
+          {preview.project_type && <FactChip label="Type"><span className="capitalize">{preview.project_type.replace(/_/g, " ")}</span></FactChip>}
+          {preview.priority && <FactChip label="Priority"><span className="capitalize">{preview.priority}</span></FactChip>}
+          {locationName && <FactChip label="Location">{locationName}</FactChip>}
+          {(preview.start_date || preview.end_date) && (
+            <FactChip label="Dates">
+              {preview.start_date ? formatDate(preview.start_date) : "TBD"} → {preview.end_date ? formatDate(preview.end_date) : "TBD"}
+            </FactChip>
+          )}
+        </FactChips>
 
         {/* Right card - form */}
-        <div className="lg:col-span-3 rounded-2xl border border-stone-200 bg-white p-8">
+        <div className="rounded-xl border border-stone-200 bg-white p-5">
           <div className="grid grid-cols-2 gap-5">
             <Field label="Project name" required={isRequired("name")} htmlFor="name">
               <Input id="name" className={fi} placeholder="e.g. Q3 Tower Maintenance" name="name" required={isRequired("name")} defaultValue={project?.name} />

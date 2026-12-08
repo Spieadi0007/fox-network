@@ -3,6 +3,7 @@
 import { useTransition, useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { CodeChip, FactChip, FactChips } from "@/components/record";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -17,7 +18,7 @@ import { createAction, updateAction } from "@fox/supabase/actions/actions";
 import type { ActionItem, Project, Location, CustomFieldDefinition, FieldRequirementOverride, ConfigurableFieldOption, WorkflowStep } from "@fox/supabase";
 import { CustomFieldsRenderer, extractCustomFields } from "@/components/custom-fields-renderer";
 import { Field } from "@/components/ui/field";
-import { ClipboardList, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 const fi = "h-12 rounded-xl border-stone-200 px-4 text-sm placeholder:text-stone-400 shadow-none";
 const ft = "data-[size=default]:h-12 rounded-xl border-stone-200 px-4 w-full text-sm shadow-none";
@@ -72,22 +73,7 @@ const DEFAULT_REQUIRED: Record<string, boolean> = {
   name: true, project_id: true, action_type: true, status: true, priority: true,
 };
 
-function statusColor(s: string) {
-  if (["active", "available", "completed"].includes(s)) return "bg-emerald-50 text-emerald-700";
-  if (["draft", "planned", "pending"].includes(s)) return "bg-amber-50 text-amber-700";
-  if (["in_progress", "scheduled"].includes(s)) return "bg-blue-50 text-blue-700";
-  if (["on_hold", "blocked"].includes(s)) return "bg-orange-50 text-orange-700";
-  if (["cancelled", "retired", "decommissioned"].includes(s)) return "bg-red-50 text-red-700";
-  return "bg-stone-100 text-stone-600";
-}
 
-function priorityColor(p: string) {
-  if (p === "low") return "bg-stone-100 text-stone-600";
-  if (p === "medium") return "bg-blue-50 text-blue-700";
-  if (p === "high") return "bg-amber-50 text-amber-700";
-  if (p === "critical") return "bg-red-50 text-red-700";
-  return "bg-stone-100 text-stone-600";
-}
 
 function formatDateTime(d: string) {
   if (!d) return "";
@@ -199,113 +185,45 @@ export function ActionForm({
   const projectName = projects.find((p) => p.id === preview.project_id)?.name;
   const locationName = locations.find((l) => l.id === preview.location_id)?.name;
   const assignedMember = members.find((m) => m.id === preview.assigned_to);
-  const hasScheduling = preview.due_date || preview.scheduled_start;
   // Offer assets at the selected location; fall back to all when none chosen.
   const availableAssets = preview.location_id
     ? assets.filter((a) => a.location_id === preview.location_id)
     : assets;
 
   return (
-    <div className="p-8 max-w-6xl">
-      <h1 className="text-2xl font-bold tracking-tight font-[family-name:var(--font-heading)] text-stone-900">
-        {isEdit ? "Edit action" : "Create a new action"}
-      </h1>
-      <div className="flex items-center gap-1.5 mt-2 text-sm">
-        <Link href="/dashboard" className="text-stone-600 hover:text-stone-900">Dashboard</Link>
-        <span className="text-stone-300">&middot;</span>
-        <Link href="/dashboard/actions" className="text-stone-600 hover:text-stone-900">Actions</Link>
-        <span className="text-stone-300">&middot;</span>
-        <span className="text-stone-400">{isEdit ? "Edit" : "Create"}</span>
+    <div className="max-w-5xl space-y-4 px-[26px] pb-10 pt-[22px]">
+      <div>
+        <p className="text-xs text-stone-400">
+          <Link href="/dashboard/actions" className="hover:text-stone-700">Actions</Link>
+          <span className="mx-1.5 text-stone-300">/</span>
+          {isEdit ? "Edit" : "New"}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2.5">
+          <h1 className="font-[family-name:var(--font-heading)] text-[22px] font-bold tracking-[-0.01em] text-stone-900">
+            {preview.name || (isEdit ? "Edit action" : "New action")}
+          </h1>
+          {action?.code && <CodeChip code={action?.code} />}
+          {preview.status && (
+            <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium capitalize text-stone-600">
+              {preview.status.replace(/_/g, " ")}
+            </span>
+          )}
+        </div>
       </div>
 
-      <form ref={formRef} onSubmit={handleSubmit} onInput={updatePreview} className="mt-8 grid grid-cols-1 lg:grid-cols-5 gap-6">
-        {/* Left card - live preview */}
-        <div className="lg:col-span-2 lg:sticky lg:top-8 self-start">
-          <div className="rounded-2xl border border-stone-200 bg-white p-6">
-            <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-xl bg-stone-100 flex items-center justify-center shrink-0">
-                <ClipboardList className="h-5 w-5 text-stone-500" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-lg font-semibold text-stone-900 font-[family-name:var(--font-heading)] truncate">
-                  {preview.name || "Untitled action"}
-                </h3>
-                {action?.code && (
-                  <p className="text-xs font-[family-name:var(--font-mono)] text-stone-400 mt-0.5">{action.code}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 mt-4">
-              {preview.action_type && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 capitalize">
-                  {preview.action_type.replace(/_/g, " ")}
-                </span>
-              )}
-              {preview.status && (
-                <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${statusColor(preview.status)}`}>
-                  {preview.status.replace(/_/g, " ")}
-                </span>
-              )}
-              {preview.priority && (
-                <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${priorityColor(preview.priority)}`}>
-                  {preview.priority}
-                </span>
-              )}
-              {preview.category && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 capitalize">
-                  {preview.category}
-                </span>
-              )}
-            </div>
-
-            {(projectName || locationName) && (
-              <div className="mt-4 pt-4 border-t border-stone-100">
-                <p className="text-xs font-medium uppercase tracking-wider text-stone-400 mb-2">Details</p>
-                {projectName && (
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xs text-stone-400">Project</span>
-                    <span className="text-sm text-stone-700">{projectName}</span>
-                  </div>
-                )}
-                {locationName && (
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-xs text-stone-400">Location</span>
-                    <span className="text-sm text-stone-700">{locationName}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {hasScheduling && (
-              <div className="mt-4 pt-4 border-t border-stone-100">
-                <p className="text-xs font-medium uppercase tracking-wider text-stone-400 mb-2">Schedule</p>
-                {preview.due_date && (
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xs text-stone-400">Due</span>
-                    <span className="text-sm text-stone-700">{formatDateTime(preview.due_date)}</span>
-                  </div>
-                )}
-                {preview.scheduled_start && (
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-xs text-stone-400">Start</span>
-                    <span className="text-sm text-stone-700">{formatDateTime(preview.scheduled_start)}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {assignedMember && (
-              <div className="mt-4 pt-4 border-t border-stone-100">
-                <p className="text-xs font-medium uppercase tracking-wider text-stone-400 mb-1">Assigned to</p>
-                <p className="text-sm font-medium text-stone-700">{assignedMember.name || assignedMember.email}</p>
-              </div>
-            )}
-          </div>
-        </div>
+      <form ref={formRef} onSubmit={handleSubmit} onInput={updatePreview} className="space-y-4">
+        {/* What the record will be, updating as the form is filled in. */}
+        <FactChips>
+          {preview.action_type && <FactChip label="Type"><span className="capitalize">{preview.action_type.replace(/_/g, " ")}</span></FactChip>}
+          {preview.priority && <FactChip label="Priority"><span className="capitalize">{preview.priority}</span></FactChip>}
+          {projectName && <FactChip label="Project">{projectName}</FactChip>}
+          {locationName && <FactChip label="Location">{locationName}</FactChip>}
+          {preview.due_date && <FactChip label="Due">{formatDateTime(preview.due_date)}</FactChip>}
+          {assignedMember && <FactChip label="Technician">{assignedMember.name || assignedMember.email}</FactChip>}
+        </FactChips>
 
         {/* Right card - form */}
-        <div className="lg:col-span-3 rounded-2xl border border-stone-200 bg-white p-8">
+        <div className="rounded-xl border border-stone-200 bg-white p-5">
           <div className="grid grid-cols-2 gap-5">
             <Field label="Action name" required={isRequired("name")} htmlFor="name">
               <Input id="name" className={fi} placeholder="e.g. Replace payment terminal" name="name" required={isRequired("name")} defaultValue={action?.name} />

@@ -5,8 +5,21 @@ import { getFieldDefinitions } from "@fox/supabase/actions/custom-fields";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { CustomFieldsDisplay } from "@/components/custom-fields-renderer";
-import Link from "next/link";
+import {
+  Page,
+  CodeChip,
+  FactChips,
+  FactChip,
+  Panel,
+  FieldGrid,
+  Field,
+  TextBlock,
+} from "@/components/record";
 import { AssetDetailClient } from "./asset-detail-client";
+
+const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString() : null);
+const mono = (v: string | null | undefined) =>
+  v ? <span className="font-mono text-[13px]">{v}</span> : null;
 
 export default async function AssetDetailPage({
   params,
@@ -27,149 +40,84 @@ export default async function AssetDetailPage({
   const canEdit = user.role === "admin" || user.role === "manager";
 
   return (
-    <div className="space-y-6 p-8">
-      <PageHeader title={asset.name} />
+    <Page>
+      <PageHeader
+        title={asset.name}
+        action={<AssetDetailClient assetId={asset.id} canEdit={canEdit} />}
+        badges={
+          <>
+            {asset.asset_tag && <CodeChip code={asset.asset_tag} />}
+            <StatusBadge value={asset.status} />
+          </>
+        }
+      />
 
-      <AssetDetailClient assetId={asset.id} canEdit={canEdit} />
+      <FactChips>
+        {asset.location_id && (
+          <FactChip label="Location" href={`/dashboard/locations/${asset.location_id}`}>
+            {asset.locations?.name ?? "—"}
+          </FactChip>
+        )}
+        {asset.serial_number && <FactChip label="Serial">{asset.serial_number}</FactChip>}
+        {asset.warranty_end && <FactChip label="Warranty until">{day(asset.warranty_end)}</FactChip>}
+      </FactChips>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <div className="grid grid-cols-2 gap-4">
-            {asset.asset_tag && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Asset Tag</h3>
-                <p className="mt-1 font-[family-name:var(--font-mono)] text-sm text-stone-900">{asset.asset_tag}</p>
-              </div>
-            )}
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Type</h3>
-              <p className="mt-1 capitalize text-stone-900">
-                {asset.asset_type.replace(/_/g, " ")}
-              </p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Serial Number</h3>
-              <p className="mt-1 font-[family-name:var(--font-mono)] text-sm text-stone-900">
-                {asset.serial_number}
-              </p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Status</h3>
-              <div className="mt-1">
-                <StatusBadge value={asset.status} />
-              </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Condition</h3>
-              <div className="mt-1">
-                {asset.condition ? <StatusBadge value={asset.condition} /> : "—"}
-              </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Criticality</h3>
-              <div className="mt-1">
-                <StatusBadge value={asset.criticality} />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <h3 className="text-sm font-medium text-stone-500">Location</h3>
-              <p className="mt-1">
-                {asset.location_id ? (
-                  <Link
-                    href={`/dashboard/locations/${asset.location_id}`}
-                    className="text-fox-orange hover:underline"
+
+      <Panel title="Details">
+        <FieldGrid>
+          <Field label="Type">
+            <span className="capitalize">{asset.asset_type?.replace(/_/g, " ")}</span>
+          </Field>
+          <Field label="Serial number">{mono(asset.serial_number)}</Field>
+          <Field label="Manufacturer">{asset.manufacturer}</Field>
+          <Field label="Model">{asset.model}</Field>
+          <Field label="Condition">
+            {asset.condition && <StatusBadge value={asset.condition} />}
+          </Field>
+          <Field label="Criticality">
+            {asset.criticality && <StatusBadge value={asset.criticality} />}
+          </Field>
+          <Field label="Barcode">{mono(asset.barcode)}</Field>
+          {asset.tags?.length > 0 && (
+            <Field label="Tags">
+              <div className="flex flex-wrap gap-1.5">
+                {asset.tags.map((tag: string) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-600"
                   >
-                    {asset.locations?.name ?? "—"}
-                  </Link>
-                ) : (
-                  "—"
-                )}
-              </p>
-            </div>
-            {asset.manufacturer && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Manufacturer</h3>
-                <p className="mt-1 text-stone-900">{asset.manufacturer}</p>
+                    {tag}
+                  </span>
+                ))}
               </div>
-            )}
-            {asset.model && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Model</h3>
-                <p className="mt-1 text-stone-900">{asset.model}</p>
-              </div>
-            )}
-            {asset.barcode && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Barcode</h3>
-                <p className="mt-1 font-[family-name:var(--font-mono)] text-xs text-stone-900">{asset.barcode}</p>
-              </div>
-            )}
-            {asset.purchase_date && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Purchase Date</h3>
-                <p className="mt-1 text-stone-900">{new Date(asset.purchase_date).toLocaleDateString()}</p>
-              </div>
-            )}
-            {asset.purchase_cost != null && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Purchase Cost</h3>
-                <p className="mt-1 text-stone-900">${Number(asset.purchase_cost).toLocaleString()}</p>
-              </div>
-            )}
-            {asset.install_date && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Install Date</h3>
-                <p className="mt-1 text-stone-900">
-                  {new Date(asset.install_date).toLocaleDateString()}
-                </p>
-              </div>
-            )}
-            {asset.warranty_end && (
-              <div>
-                <h3 className="text-sm font-medium text-stone-500">Warranty End</h3>
-                <p className="mt-1 text-stone-900">
-                  {new Date(asset.warranty_end).toLocaleDateString()}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+            </Field>
+          )}
+          <Field label="Description" full>
+            {asset.description && <TextBlock>{asset.description}</TextBlock>}
+          </Field>
+        </FieldGrid>
+      </Panel>
 
-      {asset.tags && asset.tags.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {asset.tags.map((tag: string) => (
-            <span key={tag} className="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600">
-              {tag}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {asset.description && (
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <h3 className="text-sm font-medium text-stone-500">Description</h3>
-          <p className="mt-1 whitespace-pre-wrap text-stone-700">
-            {asset.description}
-          </p>
-        </div>
-      )}
-
-      {asset.notes && (
-        <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <h3 className="text-sm font-medium text-stone-500">Notes</h3>
-          <p className="mt-1 whitespace-pre-wrap text-stone-700">{asset.notes}</p>
-        </div>
-      )}
+      <Panel title="Lifecycle">
+        <FieldGrid>
+          <Field label="Purchase date">{day(asset.purchase_date)}</Field>
+          <Field label="Purchase cost">
+            {asset.purchase_cost != null && `${Number(asset.purchase_cost).toLocaleString("fr-FR")} €`}
+          </Field>
+          <Field label="Install date">{day(asset.install_date)}</Field>
+          <Field label="Warranty end">{day(asset.warranty_end)}</Field>
+          {asset.notes && (
+            <Field label="Notes" full>
+              <TextBlock>{asset.notes}</TextBlock>
+            </Field>
+          )}
+        </FieldGrid>
+      </Panel>
 
       <CustomFieldsDisplay
         definitions={fieldDefs ?? []}
         values={(asset.custom_fields as Record<string, unknown>) ?? {}}
       />
-    </div>
+    </Page>
   );
 }

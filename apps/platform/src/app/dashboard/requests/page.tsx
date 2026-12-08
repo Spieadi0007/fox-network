@@ -7,6 +7,7 @@ import {
 } from "@fox/supabase/actions/client-requests";
 import { Inbox, Check, X } from "lucide-react";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { PageHeader } from "@/components/page-header";
 
 type RequestRow = {
   id: string;
@@ -64,13 +65,12 @@ export default async function RequestsPage({
   const requests = (data ?? []) as RequestRow[];
 
   return (
-    <div className="p-8">
-      <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold tracking-tight text-stone-900">
-        Client requests
-      </h1>
-      <p className="mt-1 text-sm text-stone-400">
-        Every intervention requested across all companies.
-      </p>
+    <div className="px-[26px] pb-10 pt-[22px]">
+      <PageHeader
+        title="Client requests"
+        count={requests.length}
+        description="Every intervention requested across all companies."
+      />
 
       {done && (
         <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
@@ -79,7 +79,7 @@ export default async function RequestsPage({
       )}
 
       {requests.length === 0 ? (
-        <div className="mt-10 rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
+        <div className="mt-5 rounded-xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
           <Inbox className="mx-auto h-8 w-8 text-stone-300" />
           <p className="mt-3 text-sm font-medium text-stone-700">
             No requests yet
@@ -91,23 +91,23 @@ export default async function RequestsPage({
           </p>
         </div>
       ) : (
-        <div className="mt-8 overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+        <div className="mt-5 overflow-x-auto rounded-xl border border-stone-200 bg-white">
           {/* Nine columns do not fit a laptop beside the sidebar, so the table
               scrolls rather than clipping. Decision stays pinned to the right:
               approving is the whole point of this screen, and it was the
               column being cut off. */}
-          <table className="w-full min-w-[1000px]">
-            <thead className="bg-stone-50">
-              <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-                <th className="px-5 py-3">Company</th>
-                <th className="px-5 py-3">Request</th>
-                <th className="px-5 py-3">Location</th>
-                <th className="px-5 py-3">Network</th>
-                <th className="px-5 py-3">SLA</th>
-                <th className="px-5 py-3">Approval</th>
-                <th className="px-5 py-3 text-right">Price</th>
-                <th className="px-5 py-3 text-right">Submitted</th>
-                <th className="sticky right-0 z-10 border-l border-stone-200 bg-stone-50 px-5 py-3 text-right">
+          <table className="w-full min-w-[1000px] text-[13.5px]">
+            <thead className="border-b border-stone-200 bg-stone-50/70">
+              <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400">
+                <th className="px-3.5 py-2.5">Company</th>
+                <th className="px-3.5 py-2.5">Request</th>
+                <th className="px-3.5 py-2.5">Location</th>
+                <th className="px-3.5 py-2.5">Network</th>
+                <th className="px-3.5 py-2.5">SLA</th>
+                <th className="px-3.5 py-2.5">Approval</th>
+                <th className="px-3.5 py-2.5 text-right">Price</th>
+                <th className="px-3.5 py-2.5 text-right">Submitted</th>
+                <th className="sticky right-0 z-10 border-l border-stone-200 bg-stone-50 px-3.5 py-2.5 text-right">
                   Decision
                 </th>
               </tr>
@@ -115,10 +115,10 @@ export default async function RequestsPage({
             <tbody className="divide-y divide-stone-100">
               {requests.map((r) => (
                 <tr key={r.id} className="text-sm">
-                  <td className="px-5 py-4 font-medium text-stone-900">
+                  <td className="px-3.5 py-2.5 font-medium text-stone-900">
                     {r.organization?.name ?? "—"}
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="px-3.5 py-2.5">
                     <p className="font-medium text-stone-800">{r.name}</p>
                     {r.description && (
                       <p className="mt-0.5 max-w-xs truncate text-xs text-stone-500">
@@ -126,19 +126,19 @@ export default async function RequestsPage({
                       </p>
                     )}
                   </td>
-                  <td className="px-5 py-4 text-stone-600">
+                  <td className="px-3.5 py-2.5 text-stone-600">
                     {r.location?.name ?? "—"}
                     {r.location?.city ? (
                       <span className="text-stone-400">, {r.location.city}</span>
                     ) : null}
                   </td>
-                  <td className="px-5 py-4 text-stone-600">
+                  <td className="px-3.5 py-2.5 text-stone-600">
                     {r.category ?? "—"}
                   </td>
-                  <td className="px-5 py-4 text-stone-600">
+                  <td className="px-3.5 py-2.5 text-stone-600">
                     {PRIORITY_LABEL[r.priority] ?? r.priority}
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="px-3.5 py-2.5">
                     <span
                       className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                         APPROVAL_STYLE[r.approval_status] ??
@@ -148,15 +148,15 @@ export default async function RequestsPage({
                       {APPROVAL_LABEL[r.approval_status] ?? r.approval_status}
                     </span>
                   </td>
-                  <td className="px-5 py-4 text-right font-mono text-stone-700">
+                  <td className="px-3.5 py-2.5 text-right font-mono text-stone-700">
                     {r.estimated_cost != null
                       ? `€${Number(r.estimated_cost).toFixed(0)}`
                       : "—"}
                   </td>
-                  <td className="px-5 py-4 text-right text-xs text-stone-500">
+                  <td className="px-3.5 py-2.5 text-right text-xs text-stone-500">
                     {formatDate(r.created_at)}
                   </td>
-                  <td className="sticky right-0 z-10 border-l border-stone-100 bg-white px-5 py-4">
+                  <td className="sticky right-0 z-10 border-l border-stone-100 bg-white px-3.5 py-2.5">
                     {r.approval_status === "pending" ? (
                       <div className="flex items-center justify-end gap-2">
                         <form action={approveRequest}>

@@ -5,6 +5,7 @@ import { getProjects } from "@fox/supabase/actions/projects";
 import { getActions } from "@fox/supabase/actions/actions";
 import { getAssets } from "@fox/supabase/actions/assets";
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
 import { MapPin, FolderKanban, Zap, Package } from "lucide-react";
 
 export default async function DashboardPage() {
@@ -62,34 +63,32 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div className="p-8">
-      <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold tracking-tight text-stone-900">
-        Dashboard
-      </h1>
-      <p className="mt-1 text-sm text-stone-400">
-        Welcome back{user.email ? `, ${user.email}` : ""}.
-      </p>
+    <div className="space-y-5 px-[26px] pb-10 pt-[22px]">
+      <PageHeader
+        title="Overview"
+        description={`Welcome back${user.email ? `, ${user.email}` : ""}. Everything your organization is tracking, at a glance.`}
+      />
 
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((card) => {
           const Icon = card.icon;
           return (
             <Link
               key={card.label}
               href={card.href}
-              className="group rounded-2xl border border-stone-200 bg-white p-6 transition-all hover:border-stone-300 hover:shadow-sm"
+              className="group rounded-xl border border-stone-200 bg-white px-4 py-3.5 transition-colors hover:border-stone-300 hover:bg-stone-50/60"
             >
               <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm text-stone-400">{card.label}</p>
-                  <p className="mt-3 text-3xl font-bold tracking-tight text-stone-900">
-                    {card.count.toLocaleString()}
-                  </p>
-                </div>
-                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${card.bg}`}>
-                  <Icon className={`h-5 w-5 ${card.color}`} />
+                <p className="text-[26px] font-bold leading-none tracking-tight tabular-nums text-stone-900">
+                  {card.count.toLocaleString()}
+                </p>
+                <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${card.bg}`}>
+                  <Icon className={`h-4 w-4 ${card.color}`} />
                 </div>
               </div>
+              <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400 group-hover:text-stone-500">
+                {card.label}
+              </p>
             </Link>
           );
         })}
