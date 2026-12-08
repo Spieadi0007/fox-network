@@ -1,3 +1,4 @@
+import { formatDay, formatMoney } from "@/lib/format";
 import { Receipt } from "lucide-react";
 import {
   getStaffInvoices,
@@ -26,22 +27,11 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function money(cents: number, currency: string) {
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-  }).format(cents / 100);
+  return formatMoney(cents, { cents: true, currency, decimals: 2 }) ?? "—";
 }
 
 function formatDate(date: string | null) {
-  if (!date) return null;
-  // A date-only string must not go through a timezone-shifting parse.
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return formatDay(date);
 }
 
 export default async function StaffInvoicesPage({

@@ -1,3 +1,4 @@
+import { formatDay, formatMoney } from "@/lib/format";
 import { getAuthUser } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { getProject } from "@fox/supabase/actions/projects";
@@ -21,9 +22,9 @@ import {
 } from "@/components/record";
 import { ProjectDetailClient } from "./project-detail-client";
 
-const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString() : null);
+const day = (v: string | null | undefined) => (v ? formatDay(v) : null);
 const euros = (v: number | string | null | undefined) =>
-  v == null ? null : `${Number(v).toLocaleString("fr-FR")} €`;
+  v == null ? null : formatMoney(v);
 
 export default async function ProjectDetailPage({
   params,

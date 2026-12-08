@@ -1,4 +1,5 @@
 "use client";
+import { formatDay } from "@/lib/format";
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -92,7 +93,7 @@ const columns: Column<Location>[] = [
     key: "created_at",
     label: "Created",
     type: "date",
-    render: (row) => new Date(row.created_at).toLocaleDateString(),
+    render: (row) => formatDay(row.created_at),
   },
 ];
 

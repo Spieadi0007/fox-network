@@ -1,3 +1,4 @@
+import { formatDate as fmtDate } from "@/lib/format";
 import { Building2, Users } from "lucide-react";
 import type { ClientAccountGroup } from "@fox/supabase/actions/staff-clients";
 
@@ -6,11 +7,7 @@ function initials(name: string | null, email: string) {
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return fmtDate(iso) ?? "—";
 }
 
 /**

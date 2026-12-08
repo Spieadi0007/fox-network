@@ -1,4 +1,5 @@
 "use client";
+import { formatDay } from "@/lib/format";
 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -148,7 +149,7 @@ export function CustomFieldsDisplay({
           if (def.field_type === "boolean") {
             display = val === true || val === "true" ? "Yes" : "No";
           } else if (def.field_type === "date" && typeof val === "string") {
-            display = new Date(val).toLocaleDateString();
+            display = formatDay(val) ?? val;
           } else if (def.field_type === "number" && typeof val === "number") {
             display = val.toLocaleString();
           } else {

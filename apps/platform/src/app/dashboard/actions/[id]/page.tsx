@@ -1,3 +1,4 @@
+import { formatMoney, formatDateTime } from "@/lib/format";
 import { getAuthUser } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { getAction } from "@fox/supabase/actions/actions";
@@ -18,9 +19,9 @@ import {
 import { ActionDetailClient } from "./action-detail-client";
 import { Visits } from "./visits";
 
-const when = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : null);
+const when = (v: string | null | undefined) => (v ? formatDateTime(v) : null);
 const euros = (v: number | string | null | undefined) =>
-  v == null ? null : `${Number(v).toLocaleString("fr-FR")} €`;
+  v == null ? null : formatMoney(v);
 
 export default async function ActionDetailPage({
   params,

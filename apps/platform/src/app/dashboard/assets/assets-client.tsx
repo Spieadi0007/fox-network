@@ -1,4 +1,5 @@
 "use client";
+import { formatDay, formatMoney } from "@/lib/format";
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -104,25 +105,25 @@ const columns: Column<AssetWithJoins>[] = [
     key: "purchase_date",
     label: "Purchase Date",
     type: "date",
-    render: (row) => row.purchase_date ? new Date(row.purchase_date).toLocaleDateString() : "\u2014",
+    render: (row) => row.purchase_date ? formatDay(row.purchase_date) : "\u2014",
   },
   {
     key: "purchase_cost",
     label: "Purchase Cost",
     type: "number",
-    render: (row) => row.purchase_cost != null ? `$${Number(row.purchase_cost).toLocaleString()}` : "\u2014",
+    render: (row) => row.purchase_cost != null ? formatMoney(row.purchase_cost) : "\u2014",
   },
   {
     key: "install_date",
     label: "Install Date",
     type: "date",
-    render: (row) => row.install_date ? new Date(row.install_date).toLocaleDateString() : "\u2014",
+    render: (row) => row.install_date ? formatDay(row.install_date) : "\u2014",
   },
   {
     key: "warranty_end",
     label: "Warranty End",
     type: "date",
-    render: (row) => row.warranty_end ? new Date(row.warranty_end).toLocaleDateString() : "\u2014",
+    render: (row) => row.warranty_end ? formatDay(row.warranty_end) : "\u2014",
   },
   {
     key: "assigned_to",
@@ -143,7 +144,7 @@ const columns: Column<AssetWithJoins>[] = [
     key: "created_at",
     label: "Created",
     type: "date",
-    render: (row) => new Date(row.created_at).toLocaleDateString(),
+    render: (row) => formatDay(row.created_at),
   },
 ];
 
