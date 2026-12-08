@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { EditRequestForm } from "./edit-request-form";
 import {
-  ApprovalPill,
+  RequestPill,
   Badge,
   Card,
   ElevatedCard,
@@ -73,7 +73,7 @@ export default async function ClientRequestDetail({
   const { data: action } = await db
     .from("actions")
     .select(
-      "id, name, description, notes, completion_notes, status, approval_status, priority, action_type, estimated_cost, scheduled_start, created_at, location_id, asset_id, organization_id, location:locations(name, address, city, state, zip_code, country, contact_name, contact_phone, contact_email)",
+      "id, name, description, notes, completion_notes, status, approval_status, priority, action_type, estimated_cost, scheduled_start, actual_end, created_at, location_id, asset_id, organization_id, location:locations(name, address, city, state, zip_code, country, contact_name, contact_phone, contact_email)",
     )
     .eq("id", id)
     .single();
@@ -101,6 +101,11 @@ export default async function ClientRequestDetail({
       .order("section_position")
       .order("step_position");
     steps = data ?? [];
+  } else if (action.approval_status === "approved") {
+    // Once approved, the work happens on Fox's copy of the job, which this
+    // client can't read directly; the database hands over just its steps.
+    const { data } = await db.rpc("client_request_steps", { p_request: action.id });
+    steps = data ?? [];
   }
 
   const loc = (action.location as Record<string, string | null> | null) ?? {};
@@ -115,6 +120,10 @@ export default async function ClientRequestDetail({
       ? "This request was rejected. Contact your maintenance manager for details."
       : isPending
         ? "Pending approval — you can still edit the details below."
+        : action.approval_status === "approved" && action.status === "completed"
+          ? `Completed${action.actual_end ? ` on ${formatDateTime(action.actual_end)}` : ""}. The technician's steps and comment are below.`
+          : action.approval_status === "approved" && action.status === "in_progress"
+            ? "A technician is working on this now."
         : action.approval_status === "approved"
           ? scheduled
             ? `Approved and scheduled for ${scheduled}. It can no longer be edited.`
@@ -161,7 +170,7 @@ export default async function ClientRequestDetail({
       <PageHeader
         back={{ href: "/client/requests", label: "Back to requests" }}
         title={requestTitle(action.name)}
-        pill={<ApprovalPill status={action.approval_status} />}
+        pill={<RequestPill approval={action.approval_status} status={action.status} scheduledStart={action.scheduled_start} />}
         sub={sub}
       />
 

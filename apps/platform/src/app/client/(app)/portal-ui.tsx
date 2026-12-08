@@ -117,6 +117,52 @@ export function ApprovalPill({ status, size }: { status: string; size?: "sm" | "
   );
 }
 
+/**
+ * Where a request stands, in one pill. Until it is approved that is the
+ * approval decision; after that it is the job's own progress, which the
+ * database copies onto the request as the technician works (migration 042).
+ */
+export function requestStage(
+  approval: string,
+  status?: string | null,
+  scheduledStart?: string | null,
+): { tone: Tone; label: string } {
+  if (approval !== "approved") return APPROVAL[approval] ?? { tone: "neutral", label: approval };
+  switch (status) {
+    case "completed":
+      return { tone: "good", label: "Completed" };
+    case "in_progress":
+      return { tone: "accent", label: "In progress" };
+    case "blocked":
+      return { tone: "bad", label: "On hold" };
+    case "cancelled":
+      return { tone: "neutral", label: "Cancelled" };
+    default:
+      return scheduledStart
+        ? { tone: "accent", label: "Scheduled" }
+        : { tone: "good", label: "Approved" };
+  }
+}
+
+export function RequestPill({
+  approval,
+  status,
+  scheduledStart,
+  size,
+}: {
+  approval: string;
+  status?: string | null;
+  scheduledStart?: string | null;
+  size?: "sm" | "md";
+}) {
+  const s = requestStage(approval, status, scheduledStart);
+  return (
+    <StatusPill tone={s.tone} size={size}>
+      {s.label}
+    </StatusPill>
+  );
+}
+
 export const SLA_LABEL: Record<string, string> = {
   low: "Relaxed",
   medium: "Standard",
