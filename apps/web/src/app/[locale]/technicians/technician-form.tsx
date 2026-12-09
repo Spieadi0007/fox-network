@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertCircle, Check, CheckCircle2 } from "lucide-react";
@@ -89,9 +89,21 @@ export function TechnicianForm() {
   const [address, setAddress] = useState<Place | null>(null);
   const [work, setWork] = useState<string[]>([]);
 
+  // The thanks card is much shorter than the form it replaces, so on a long
+  // page it can end up above the fold or under the header. Bring it to view.
+  const doneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state.status === "success") {
+      doneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [state.status]);
+
   if (state.status === "success") {
     return (
-      <div className="rounded-2xl border border-stone-200/80 bg-white/80 p-8 text-center shadow-xl shadow-stone-200/40 backdrop-blur-xl">
+      <div
+        ref={doneRef}
+        className="scroll-mt-24 rounded-2xl border border-stone-200/80 bg-white/80 p-8 text-center shadow-xl shadow-stone-200/40 backdrop-blur-xl"
+      >
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50">
           <CheckCircle2 className="h-6 w-6 text-emerald-600" />
         </div>
