@@ -1,30 +1,29 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
-import { ChevronRight, MapPin } from "lucide-react";
-import {
-  DEFAULT_CARD_FIELDS,
-  FIELD_LABELS,
-  resolveFieldValue,
-} from "@fox/shared";
+import { CalendarClock, ChevronRight, MapPin } from "lucide-react";
+import { DEFAULT_CARD_FIELDS, FIELD_LABELS } from "@fox/shared";
+import { humanize } from "@/lib/format";
+import { fieldValue, jobDate, priorityStyle, statusStyle } from "./badges";
 
-const PRIORITY_STYLE: Record<string, string> = {
-  low: "bg-stone-100 text-stone-600",
-  medium: "bg-blue-100 text-blue-700",
-  high: "bg-amber-100 text-amber-700",
-  critical: "bg-red-100 text-red-700",
-};
+const CARD_HEADER_FIELDS = [
+  "action_name",
+  "action_priority",
+  "action_status",
+  "action_scheduled_start",
+  "action_due_date",
+];
 
-const OPEN_STATUSES = ["pending", "scheduled", "in_progress", "blocked"];
+const OPEN_STATUSES =["pending", "scheduled", "in_progress", "blocked"];
 
 type CardField = { key: string; group: string };
 
 export default async function TechnicianHome({
   searchParams,
 }: {
-  searchParams: Promise<{ success?: string; debug?: string }>;
+  searchParams: Promise<{ success?: string }>;
 }) {
-  const { success, debug } = await searchParams;
+  const { success } = await searchParams;
 
   const supabase = await createServerClient();
   const {
@@ -122,48 +121,8 @@ export default async function TechnicianHome({
     return configByType[actionType] ?? DEFAULT_CARD_FIELDS;
   }
 
-  // Temporary diagnostic — visit /technician?debug=1
-  let debugInfo: Record<string, unknown> | null = null;
-  if (debug) {
-    const { count: assignedCount } = await db
-      .from("actions")
-      .select("id", { count: "exact", head: true })
-      .eq("assigned_to", user.id);
-    const { count: orgCount } = await db
-      .from("actions")
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", orgId);
-    debugInfo = {
-      my_user_id: user.id,
-      my_org_id: orgId,
-      actions_assigned_to_me_readable: assignedCount ?? 0,
-      actions_in_my_org_readable: orgCount ?? 0,
-      assigned_open_after_filter: actions.length,
-      per_action: actions.map((a) => {
-        const rl = a.resolved_location as Record<string, unknown> | null;
-        return {
-          name: a.name,
-          action_location_id: a.location_id ?? null,
-          resolved_location_id: rl?.id ?? null,
-          location_name: rl?.name ?? null,
-          address: rl?.address ?? null,
-          action_asset_id: a.asset_id ?? null,
-          asset:
-            (a.asset_id ? assetsById[a.asset_id as string]?.name : null) ??
-            (rl?.id ? assetsByLocation[rl.id as string]?.name : null) ??
-            null,
-        };
-      }),
-    };
-  }
-
   return (
     <div>
-      {debugInfo && (
-        <pre className="mb-4 overflow-x-auto rounded-lg border border-amber-200 bg-amber-50 p-3 text-[10px] text-amber-900">
-          {JSON.stringify(debugInfo, null, 2)}
-        </pre>
-      )}
       <div>
         <p className="font-[family-name:var(--font-heading)] text-xl font-bold tracking-tight text-stone-900">
           Hey, {firstName}
@@ -201,11 +160,13 @@ export default async function TechnicianHome({
               (location?.id ? (assetsByLocation[location.id as string] ?? null) : null);
             const fields = cardFieldsFor(action.action_type as string);
             const priority = action.priority as string;
+            const status = action.status as string;
+            const when = jobDate(action);
 
             const visibleFields = fields
-              .filter(
-                (f) => f.key !== "action_name" && f.key !== "action_priority",
-              )
+              // Name, status, priority and the date line are already on the
+              // card; repeating them in the field list only adds noise.
+              .filter((f) => !CARD_HEADER_FIELDS.includes(f.key))
               .slice(0, 4);
 
             return (
@@ -215,20 +176,40 @@ export default async function TechnicianHome({
                 className="block rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition-all hover:border-stone-300 hover:shadow-md"
               >
                 <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium capitalize text-blue-700">
-                    {String(action.action_type).replace(/_/g, " ")}
+                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+                    {humanize(action.action_type as string)}
                   </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${
-                      PRIORITY_STYLE[priority] ?? "bg-stone-100 text-stone-600"
-                    }`}
-                  >
-                    {priority}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${statusStyle(status)}`}
+                    >
+                      {humanize(status)}
+                    </span>
+                    {priority && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${priorityStyle(priority)}`}
+                      >
+                        {humanize(priority)}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <p className="mt-2 text-sm font-semibold text-stone-900">
                   {(action.name as string) || "Service Action"}
+                </p>
+
+                <p
+                  className={`mt-1 flex items-center gap-1.5 text-[11px] ${
+                    when?.overdue ? "font-medium text-red-600" : "text-stone-500"
+                  }`}
+                >
+                  <CalendarClock className="h-3.5 w-3.5 flex-shrink-0" />
+                  {when
+                    ? when.overdue
+                      ? `Overdue, was due ${when.value}`
+                      : `${when.label} ${when.value}`
+                    : "No date set"}
                 </p>
 
                 <div className="mt-2 space-y-1">
@@ -241,7 +222,7 @@ export default async function TechnicianHome({
                         {FIELD_LABELS[f.key] ?? f.key}
                       </span>
                       <span className="truncate text-right text-[11px] font-medium text-stone-600">
-                        {resolveFieldValue(f.key, {
+                        {fieldValue(f.key, {
                           action,
                           location,
                           asset,

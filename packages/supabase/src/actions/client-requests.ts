@@ -178,11 +178,48 @@ const ACTION_BY_SERVICE: Record<string, ActionType> = {
   installation: "installation",
 };
 
+// What the client sees as the request's title: "Maintenance – LK-204", not
+// the stored code. The form only offers these four.
+const SERVICE_LABEL: Record<string, string> = {
+  maintenance: "Maintenance",
+  repair: "Repair",
+  inspection: "Inspection",
+  installation: "Installation",
+};
+
 function pick(formData: FormData, key: string): string {
   return ((formData.get(key) as string) ?? "").trim();
 }
 
-export async function submitClientRequest(formData: FormData) {
+/**
+ * What the request forms get back when a submit does not go through.
+ *
+ * The forms used to redirect with ?error=, which reloaded the page and threw
+ * away everything the person had typed. Returning the values lets the form
+ * show the message and put every field back as it was.
+ */
+export type RequestFormState = {
+  error: string;
+  values: Record<string, string>;
+  /** A fresh duplicate-submission key; see submitClientRequest. */
+  submissionKey?: string;
+} | null;
+
+/** Every text field of the form, so a failed submit can refill it. */
+function formValues(formData: FormData): Record<string, string> {
+  const values: Record<string, string> = {};
+  formData.forEach((value, key) => {
+    if (typeof value === "string" && !key.startsWith("$") && key !== "submission_key") {
+      values[key] = value;
+    }
+  });
+  return values;
+}
+
+export async function submitClientRequest(
+  _prev: RequestFormState,
+  formData: FormData,
+): Promise<RequestFormState> {
   const supabase = await createServerClient();
   const {
     data: { user },
@@ -191,6 +228,25 @@ export async function submitClientRequest(formData: FormData) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
+
+  // A failed attempt hands the form a new submission key. The old one may
+  // already be claimed in request_submissions, and posting it again would be
+  // mistaken for a double-click and sent to the request list with nothing
+  // created.
+  const fail = (error: string): RequestFormState => ({
+    error,
+    values: formValues(formData),
+    submissionKey: crypto.randomUUID(),
+  });
+
+  // The database's own wording means nothing to a client; it goes to the
+  // server log, and they get a sentence they can act on.
+  function saveFailed(step: string, error: { message?: string } | null) {
+    console.error(`submitClientRequest: ${step} failed:`, error?.message ?? "no row returned");
+    return fail(
+      "We couldn't save your request. Your details are still here — please try again in a moment.",
+    );
+  }
 
   const { data: profile } = await db
     .from("profiles")
@@ -234,12 +290,13 @@ export async function submitClientRequest(formData: FormData) {
     !serviceType ||
     !slaTier;
   if (missing) {
-    redirect("/client/requests/new?error=Please+fill+all+required+fields");
+    return fail("Please fill in all the required fields.");
   }
 
   const priority: Priority = PRIORITY_BY_TIER[slaTier] ?? "medium";
   const price = PRICE_BY_TIER[slaTier] ?? 150;
   const actionType: ActionType = ACTION_BY_SERVICE[serviceType] ?? "maintenance";
+  const serviceLabel = SERVICE_LABEL[actionType] ?? "Request";
 
   // Claim this submission before creating anything. The form carries a key
   // generated when it was rendered; the primary key on request_submissions
@@ -290,17 +347,13 @@ export async function submitClientRequest(formData: FormData) {
     })
     .select("id")
     .single();
-  if (locError) {
-    redirect(
-      `/client/requests/new?error=${encodeURIComponent(locError.message)}`,
-    );
-  }
+  if (locError || !location) return saveFailed("location insert", locError);
 
   const today = new Date().toISOString().slice(0, 10);
   const { data: project, error: projError } = await db
     .from("projects")
     .insert({
-      name: `${assetLabel} – ${serviceType}`,
+      name: `${assetLabel} – ${serviceLabel}`,
       location_id: location.id,
       project_type: "maintenance",
       status: "planned",
@@ -311,14 +364,10 @@ export async function submitClientRequest(formData: FormData) {
     })
     .select("id")
     .single();
-  if (projError) {
-    redirect(
-      `/client/requests/new?error=${encodeURIComponent(projError.message)}`,
-    );
-  }
+  if (projError || !project) return saveFailed("project insert", projError);
 
   const serial = `${networkType.toUpperCase()}-${Date.now()}`;
-  const { data: asset } = await db
+  const { data: asset, error: assetError } = await db
     .from("assets")
     .insert({
       name: assetLabel,
@@ -333,11 +382,14 @@ export async function submitClientRequest(formData: FormData) {
     })
     .select("id")
     .single();
+  // Without an asset the request would have no machine attached, and the
+  // technician would arrive not knowing what to look at.
+  if (assetError || !asset) return saveFailed("asset insert", assetError);
 
-  const { data: createdAction } = await db
+  const { data: createdAction, error: actionError } = await db
     .from("actions")
     .insert({
-      name: `${serviceType} – ${assetLabel}`,
+      name: `${serviceLabel} – ${assetLabel}`,
       description: problemDescription,
       project_id: project.id,
       location_id: location.id,
@@ -352,14 +404,19 @@ export async function submitClientRequest(formData: FormData) {
     })
     .select("id")
     .single();
+  // This is the request itself. Without it nothing was submitted, whatever
+  // the redirect used to say.
+  if (actionError || !createdAction) return saveFailed("action insert", actionError);
 
-  // Link the action to its asset. Best-effort: silently skipped if the asset_id
-  // column isn't present yet (migration 024 not applied).
-  if (createdAction?.id && asset?.id) {
-    await db
-      .from("actions")
-      .update({ asset_id: asset.id })
-      .eq("id", createdAction.id);
+  // Link the action to its asset. Best-effort: skipped if the asset_id column
+  // isn't present yet (migration 024 not applied). The request exists by
+  // now, so a failure is logged rather than reported to the client.
+  const { error: linkError } = await db
+    .from("actions")
+    .update({ asset_id: asset.id })
+    .eq("id", createdAction.id);
+  if (linkError) {
+    console.error("submitClientRequest: linking the asset failed:", linkError.message);
   }
 
   // Point the claim at what it produced, so a duplicate arriving later lands
@@ -378,7 +435,10 @@ export async function submitClientRequest(formData: FormData) {
  * Edit an existing request — only while it's still pending. Updates the linked
  * location, asset, and action. Network type stays whatever the org is set to.
  */
-export async function updateClientRequest(formData: FormData) {
+export async function updateClientRequest(
+  _prev: RequestFormState,
+  formData: FormData,
+): Promise<RequestFormState> {
   const supabase = await createServerClient();
   const {
     data: { user },
@@ -387,6 +447,20 @@ export async function updateClientRequest(formData: FormData) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
+
+  const fail = (error: string): RequestFormState => ({
+    error,
+    values: formValues(formData),
+  });
+
+  // Every update below used to ignore its error and report success anyway,
+  // so a change that never saved looked as if it had.
+  function saveFailed(step: string, error: { message?: string }) {
+    console.error(`updateClientRequest: ${step} failed:`, error.message);
+    return fail(
+      "We couldn't save your changes. Your edits are still here — please try again in a moment.",
+    );
+  }
 
   const requestId = pick(formData, "request_id");
   if (!requestId) redirect("/client/requests");
@@ -444,17 +518,16 @@ export async function updateClientRequest(formData: FormData) {
     !serviceType ||
     !slaTier;
   if (missing) {
-    redirect(
-      `/client/requests/${requestId}?error=Please+fill+all+required+fields`,
-    );
+    return fail("Please fill in all the required fields.");
   }
 
   const priority: Priority = PRIORITY_BY_TIER[slaTier] ?? "medium";
   const price = PRICE_BY_TIER[slaTier] ?? 200;
   const actionType: ActionType = ACTION_BY_SERVICE[serviceType] ?? "maintenance";
+  const serviceLabel = SERVICE_LABEL[actionType] ?? "Request";
 
   if (action.location_id) {
-    await db
+    const { error } = await db
       .from("locations")
       .update({
         name: siteName,
@@ -465,16 +538,21 @@ export async function updateClientRequest(formData: FormData) {
         country,
       })
       .eq("id", action.location_id);
+    if (error) return saveFailed("location update", error);
   }
 
   if (action.asset_id) {
-    await db.from("assets").update({ name: assetLabel }).eq("id", action.asset_id);
+    const { error } = await db
+      .from("assets")
+      .update({ name: assetLabel })
+      .eq("id", action.asset_id);
+    if (error) return saveFailed("asset update", error);
   }
 
-  await db
+  const { error: actionError } = await db
     .from("actions")
     .update({
-      name: `${serviceType} – ${assetLabel}`,
+      name: `${serviceLabel} – ${assetLabel}`,
       description: problemDescription,
       action_type: actionType,
       priority,
@@ -483,6 +561,7 @@ export async function updateClientRequest(formData: FormData) {
       tags: [networkType, slaTier],
     })
     .eq("id", requestId);
+  if (actionError) return saveFailed("request update", actionError);
 
   redirect(`/client/requests/${requestId}?success=Request+updated`);
 }

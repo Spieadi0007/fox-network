@@ -109,9 +109,17 @@ function SignInForm() {
             />
           </div>
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-stone-700">
-              Password
-            </label>
+            <div className="flex items-baseline justify-between gap-3">
+              <label htmlFor="password" className="block text-sm font-medium text-stone-700">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-fox-orange transition-colors hover:text-fox-orange/80"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="password"
               name="password"

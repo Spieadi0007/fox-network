@@ -1,4 +1,5 @@
 "use client";
+import { formatDay } from "@/lib/format";
 
 import { useTransition, useRef, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -65,8 +66,7 @@ const DEFAULT_REQUIRED: Record<string, boolean> = {
 
 
 function formatDate(d: string) {
-  if (!d) return "";
-  return new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDay(d) ?? "";
 }
 
 export function ProjectForm({

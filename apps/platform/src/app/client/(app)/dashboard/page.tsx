@@ -11,6 +11,7 @@ import {
   Wrench,
   FolderOpen,
 } from "lucide-react";
+import { formatDate, humanize } from "@/lib/format";
 import {
   ApprovalPill,
   Card,
@@ -21,6 +22,7 @@ import {
   SectionLabel,
   buttonPrimary,
   linkCls,
+  requestTitle,
   type Tone,
 } from "../portal-ui";
 
@@ -32,14 +34,6 @@ type RequestRow = {
   priority: string;
   created_at: string;
 };
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 export default async function ClientOverviewPage({
   searchParams,
@@ -102,7 +96,7 @@ export default async function ClientOverviewPage({
         <Stat label="Awaiting approval" value={awaiting} icon={Clock} tone="accent" href="/client/requests" />
         <Stat label="In progress" value={inProgress} icon={Wrench} tone="neutral" href="/client/requests" />
         <Stat label="Completed" value={completed} icon={CheckCircle2} tone="good" href="/client/requests" />
-        <Stat label="Documents" value={documentCount ?? 0} icon={FolderOpen} tone="neutral" href="/client/library" />
+        <Stat label="Documents" value={documentCount ?? 0} icon={FolderOpen} tone="neutral" href="/client/library/sops" />
       </div>
 
       {requests.length === 0 ? (
@@ -137,9 +131,9 @@ export default async function ClientOverviewPage({
                   className="-mx-2 flex items-center justify-between gap-4 rounded-xl px-2 py-3.5 transition-colors hover:bg-portal-sunken"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-[15px] font-semibold text-portal-text">{r.name}</p>
+                    <p className="truncate text-[15px] font-semibold text-portal-text">{requestTitle(r.name)}</p>
                     <p className="mt-0.5 text-[13px] text-portal-dim">
-                      {SLA_LABEL[r.priority] ?? r.priority} · {formatDate(r.created_at)}
+                      {SLA_LABEL[r.priority] ?? humanize(r.priority)} · {formatDate(r.created_at)}
                     </p>
                   </div>
                   <ApprovalPill status={r.approval_status} size="sm" />

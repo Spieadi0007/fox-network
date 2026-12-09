@@ -103,7 +103,12 @@ export async function uploadClientDocument(formData: FormData) {
     .from(BUCKET)
     .upload(path, file!, { contentType: file!.type, upsert: false });
 
-  if (uploadError) fail(`Upload failed: ${uploadError.message}`);
+  if (uploadError) {
+    // Storage wording ("new row violates row-level security policy") helps
+    // us, not the client: log it, and tell them something they can act on.
+    console.error("uploadClientDocument: storage upload failed:", uploadError.message);
+    fail("We couldn't upload that file. Please try again in a moment.");
+  }
 
   const { error: insertError } = await db.from("client_documents").insert({
     organization_id: orgId,
@@ -118,15 +123,21 @@ export async function uploadClientDocument(formData: FormData) {
   if (insertError) {
     // Don't leave an orphan in the bucket that nothing references.
     await db.storage.from(BUCKET).remove([path]);
-    fail(`Could not save the document: ${insertError.message}`);
+    console.error("uploadClientDocument: saving the record failed:", insertError.message);
+    fail("We couldn't save that document. Please try again in a moment.");
   }
 
   revalidatePath("/client/library/sops");
   redirect("/client/library/sops?success=Document+uploaded");
 }
 
-export async function downloadClientDocument(formData: FormData) {
-  const id = formData.get("id") as string;
+/**
+ * A short-lived link to one document, for the portal to open in a new tab.
+ * Returned rather than redirected to, so the library stays open behind it.
+ */
+export async function downloadClientDocument(
+  id: string,
+): Promise<{ url: string } | { error: string }> {
   const { db, orgId } = await requireOrg();
 
   const { data: doc } = await db
@@ -136,7 +147,7 @@ export async function downloadClientDocument(formData: FormData) {
     .eq("organization_id", orgId)
     .maybeSingle();
 
-  if (!doc) redirect("/client/library/sops?error=That+document+no+longer+exists");
+  if (!doc) return { error: "That document no longer exists." };
 
   // The bucket is private, so the file is reached through a short-lived signed
   // URL rather than a public path.
@@ -145,12 +156,11 @@ export async function downloadClientDocument(formData: FormData) {
     .createSignedUrl(doc.storage_path, 60);
 
   if (error || !signed?.signedUrl) {
-    redirect(
-      `/client/library/sops?error=${encodeURIComponent(error?.message ?? "Could not open that document")}`
-    );
+    console.error("downloadClientDocument: signing failed:", error?.message ?? "no URL returned");
+    return { error: "We couldn't open that document. Please try again in a moment." };
   }
 
-  redirect(signed.signedUrl);
+  return { url: signed.signedUrl };
 }
 
 export async function deleteClientDocument(formData: FormData) {
@@ -173,7 +183,10 @@ export async function deleteClientDocument(formData: FormData) {
     .eq("organization_id", orgId);
 
   if (error) {
-    redirect(`/client/library/sops?error=${encodeURIComponent(error.message)}`);
+    console.error("deleteClientDocument: delete failed:", error.message);
+    redirect(
+      `/client/library/sops?error=${encodeURIComponent("We couldn't delete that document. Please try again in a moment.")}`,
+    );
   }
 
   // The row is the catalogue; a leftover object is invisible but still costs

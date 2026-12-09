@@ -44,7 +44,7 @@ export function UploadPanel() {
   return (
     <form
       action={uploadClientDocument}
-      className="mt-8 rounded-2xl border border-portal-border bg-portal-surface p-5"
+      className="rounded-2xl border border-portal-border bg-portal-surface p-5"
     >
       <div
         onDragOver={(e) => {

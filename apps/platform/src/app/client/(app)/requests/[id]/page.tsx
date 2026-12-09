@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { getAuthUser } from "@/lib/auth";
-import { updateClientRequest } from "@fox/supabase/actions/client-requests";
+import { formatDateTime, formatMoney, humanize } from "@/lib/format";
 import {
   AlertTriangle,
   Building2,
@@ -12,7 +11,7 @@ import {
   MessageSquare,
   Wrench,
 } from "lucide-react";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { EditRequestForm } from "./edit-request-form";
 import {
   ApprovalPill,
   Badge,
@@ -23,39 +22,12 @@ import {
   Notice,
   PageHeader,
   Row,
+  SLA_OPTIONS,
   SectionLabel,
-  buttonPrimary,
-  inputCls,
-  labelCls,
+  TIER_BY_PRIORITY,
+  networkLabel,
+  requestTitle,
 } from "../../portal-ui";
-
-const SERVICE_OPTIONS = [
-  { value: "maintenance", label: "Maintenance" },
-  { value: "repair", label: "Repair" },
-  { value: "inspection", label: "Inspection" },
-  { value: "installation", label: "Installation" },
-];
-
-const SLA_OPTIONS = [
-  { value: "lazy", label: "Relaxed", response: "Within 5 business days" },
-  { value: "standard", label: "Standard", response: "Within 72 hours" },
-  { value: "urgent", label: "Urgent", response: "Within 24 hours" },
-  { value: "emergency", label: "Emergency", response: "Within 4 hours, 24/7" },
-];
-
-const TIER_BY_PRIORITY: Record<string, string> = {
-  low: "lazy",
-  medium: "standard",
-  high: "urgent",
-  critical: "emergency",
-};
-
-const NETWORK_LABEL: Record<string, string> = {
-  locker: "Locker network",
-  atm: "ATM network",
-  ev_charger: "EV charging stations",
-  other: "Other",
-};
 
 type Step = {
   id: string;
@@ -64,17 +36,6 @@ type Step = {
   is_failure: boolean;
   completed_at: string | null;
 };
-
-function formatDateTime(iso: string | null) {
-  if (!iso) return null;
-  return new Date(iso).toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 /**
  * One request, as the client sees it (issue #31).
@@ -112,7 +73,7 @@ export default async function ClientRequestDetail({
   const { data: action } = await db
     .from("actions")
     .select(
-      "id, name, description, notes, completion_notes, status, approval_status, priority, action_type, scheduled_start, created_at, location_id, asset_id, organization_id, location:locations(name, address, city, state, zip_code, country, contact_name, contact_phone, contact_email)",
+      "id, name, description, notes, completion_notes, status, approval_status, priority, action_type, estimated_cost, scheduled_start, created_at, location_id, asset_id, organization_id, location:locations(name, address, city, state, zip_code, country, contact_name, contact_phone, contact_email)",
     )
     .eq("id", id)
     .single();
@@ -146,13 +107,19 @@ export default async function ClientRequestDetail({
   const isPending = action.approval_status === "pending";
   const currentTier = TIER_BY_PRIORITY[action.priority] ?? "standard";
   const tierLabel = SLA_OPTIONS.find((o) => o.value === currentTier)?.label;
+  const networkText = networkLabel(networkType) ?? "Other";
+  const scheduled = formatDateTime(action.scheduled_start);
 
   const sub =
     action.approval_status === "rejected"
       ? "This request was rejected. Contact your maintenance manager for details."
       : isPending
         ? "Pending approval — you can still edit the details below."
-        : "Approved and scheduled — it can no longer be edited.";
+        : action.approval_status === "approved"
+          ? scheduled
+            ? `Approved and scheduled for ${scheduled}. It can no longer be edited.`
+            : "Approved — we'll confirm a visit date shortly. It can no longer be edited."
+          : "This request can no longer be edited.";
 
   const detailedAction = (
     <Card>
@@ -193,7 +160,7 @@ export default async function ClientRequestDetail({
     <div className="flex flex-col gap-8">
       <PageHeader
         back={{ href: "/client/requests", label: "Back to requests" }}
-        title={action.name}
+        title={requestTitle(action.name)}
         pill={<ApprovalPill status={action.approval_status} />}
         sub={sub}
       />
@@ -202,118 +169,24 @@ export default async function ClientRequestDetail({
       {success && <Notice tone="success">{success}</Notice>}
 
       {isPending ? (
-        <form action={updateClientRequest} className="flex flex-col gap-8">
-          <input type="hidden" name="request_id" value={action.id} />
-
-          <div className="grid items-start gap-6 lg:grid-cols-[270px_1fr_300px]">
-            <div className="order-2 lg:order-none">{detailedAction}</div>
-
-            <div className="order-first lg:order-none">
-              <ElevatedCard>
-                <SectionLabel icon={AlertTriangle} accent>
-                  Problem &amp; description
-                </SectionLabel>
-                <div className="flex flex-col gap-5">
-                  <div>
-                    <label htmlFor="asset_label" className={labelCls}>
-                      Asset name / ID *
-                    </label>
-                    <input id="asset_label" name="asset_label" type="text" required className={inputCls} defaultValue={asset?.name ?? ""} />
-                    <p className="mt-1.5 text-xs text-portal-dim">
-                      Network type: {NETWORK_LABEL[networkType] ?? networkType}
-                    </p>
-                  </div>
-                  <div>
-                    <label htmlFor="problem_description" className={labelCls}>
-                      Problem
-                    </label>
-                    <textarea id="problem_description" name="problem_description" rows={5} className={inputCls} defaultValue={action.description ?? ""} />
-                  </div>
-                </div>
-              </ElevatedCard>
-            </div>
-
-            <div className="order-1 flex flex-col gap-6 lg:order-none">
-              <Card>
-                <SectionLabel icon={Building2}>Client</SectionLabel>
-                <div className="flex flex-col gap-3.5">
-                  <div>
-                    <label htmlFor="site_name" className={labelCls}>Site</label>
-                    <input id="site_name" name="site_name" type="text" className={inputCls} defaultValue={loc.name ?? ""} />
-                  </div>
-                  <div>
-                    <label htmlFor="address" className={labelCls}>Address *</label>
-                    <input id="address" name="address" type="text" required className={inputCls} defaultValue={loc.address ?? ""} />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="city" className={labelCls}>City *</label>
-                      <input id="city" name="city" type="text" required className={inputCls} defaultValue={loc.city ?? ""} />
-                    </div>
-                    <div>
-                      <label htmlFor="zip_code" className={labelCls}>Postal code *</label>
-                      <input id="zip_code" name="zip_code" type="text" required className={inputCls} defaultValue={loc.zip_code ?? ""} />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="state" className={labelCls}>Region *</label>
-                      <input id="state" name="state" type="text" required className={inputCls} defaultValue={loc.state ?? ""} />
-                    </div>
-                    <div>
-                      <label htmlFor="country" className={labelCls}>Country *</label>
-                      <input id="country" name="country" type="text" required className={inputCls} defaultValue={loc.country ?? "FR"} />
-                    </div>
-                  </div>
-                </div>
-              </Card>
-
-              <Card>
-                <SectionLabel icon={Wrench}>Asset</SectionLabel>
-                <div className="flex flex-col gap-3.5">
-                  <div>
-                    <label htmlFor="service_type" className={labelCls}>Service type *</label>
-                    <select id="service_type" name="service_type" required defaultValue={action.action_type} className={inputCls}>
-                      {SERVICE_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <span className={labelCls}>SLA tier *</span>
-                    <div className="mt-1.5 flex flex-col gap-2">
-                      {SLA_OPTIONS.map((o) => (
-                        <label
-                          key={o.value}
-                          className="flex cursor-pointer items-center gap-3 rounded-xl border border-portal-border bg-portal-surface px-3 py-2.5 transition-colors hover:border-portal-muted has-[input:checked]:border-portal-accent-border has-[input:checked]:bg-portal-accent-bg"
-                        >
-                          <input type="radio" name="sla_tier" value={o.value} required defaultChecked={o.value === currentTier} className="h-4 w-4 accent-[#7a5514]" />
-                          <span className="flex-1">
-                            <span className="block text-sm font-bold text-portal-text">{o.label}</span>
-                            <span className="block text-[12px] text-portal-dim">{o.response}</span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </div>
-          </div>
-
-          {comment}
-
-          <div className="flex items-center gap-4">
-            <SubmitButton pendingLabel="Saving…" className={buttonPrimary}>
-              Save changes
-            </SubmitButton>
-            <Link href="/client/requests" className="text-sm font-medium text-portal-dim hover:text-portal-text">
-              Cancel
-            </Link>
-          </div>
-        </form>
+        <EditRequestForm
+          requestId={action.id}
+          networkText={networkText}
+          defaults={{
+            asset_label: asset?.name ?? "",
+            problem_description: action.description ?? "",
+            site_name: loc.name ?? "",
+            address: loc.address ?? "",
+            city: loc.city ?? "",
+            zip_code: loc.zip_code ?? "",
+            state: loc.state ?? "",
+            country: loc.country ?? "FR",
+            service_type: action.action_type ?? "maintenance",
+            sla_tier: currentTier,
+          }}
+          detailedAction={detailedAction}
+          comment={comment}
+        />
       ) : (
         <>
           <div className="grid items-start gap-6 lg:grid-cols-[270px_1fr_300px]">
@@ -357,10 +230,11 @@ export default async function ClientRequestDetail({
               <Card>
                 <SectionLabel icon={Wrench}>Asset</SectionLabel>
                 <Row label="Asset" value={asset?.name} />
-                <Row label="Network type" value={NETWORK_LABEL[networkType] ?? networkType} />
-                <Row label="Service type" value={action.action_type ? <Badge>{action.action_type}</Badge> : null} />
+                <Row label="Network type" value={networkText} />
+                <Row label="Service type" value={action.action_type ? <Badge>{humanize(action.action_type)}</Badge> : null} />
                 <Row label="SLA tier" value={tierLabel} />
-                <Row label="Scheduled" value={formatDateTime(action.scheduled_start)} empty="Not scheduled yet" />
+                <Row label="Price" value={formatMoney(action.estimated_cost)} />
+                <Row label="Scheduled" value={scheduled} empty="Not scheduled yet" />
               </Card>
             </div>
           </div>

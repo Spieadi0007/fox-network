@@ -65,6 +65,14 @@ export async function middleware(request: NextRequest) {
     if (pathname === "/signup") {
       return NextResponse.redirect(urlFor("/client/signup"));
     }
+    // The password-reset pages follow sign-in to the client's own side. The
+    // query string goes along: nothing needs it today, but dropping it
+    // silently would surprise whoever adds something that does.
+    if (pathname === "/forgot-password" || pathname === "/update-password") {
+      const url = urlFor(`/client${pathname}`);
+      url.search = request.nextUrl.search;
+      return NextResponse.redirect(url);
+    }
   }
   if (surface === "staff" && pathname === "/") {
     return NextResponse.redirect(urlFor("/signin"));
@@ -100,8 +108,16 @@ export async function middleware(request: NextRequest) {
     return url;
   }
   const isClientPublic =
-    pathname === "/client/signin" || pathname === "/client/signup";
-  const isClientAuthed = isClientArea && !isClientPublic;
+    pathname === "/client/signin" ||
+    pathname === "/client/signup" ||
+    pathname === "/client/forgot-password";
+  // Reached from the reset email with a session the link has just created.
+  // It must not demand a full sign-in (the person can't sign in, that's why
+  // they're here) nor bounce a signed-in user to the dashboard, which is what
+  // the other public pages do — that would skip choosing the new password.
+  const isClientPasswordUpdate = pathname === "/client/update-password";
+  const isClientAuthed =
+    isClientArea && !isClientPublic && !isClientPasswordUpdate;
 
   type ProfileShape = {
     role: string;
@@ -141,6 +157,10 @@ export async function middleware(request: NextRequest) {
 
   // ── Client area ──
   if (isClientArea) {
+    if (isClientPasswordUpdate) {
+      // The page itself says so if there is no session to update.
+      return client.response;
+    }
     if (isClientAuthed) {
       if (!user) {
         return redirectWithCookies(
@@ -314,6 +334,8 @@ export const config = {
     "/",
     "/signin",
     "/signup",
+    "/forgot-password",
+    "/update-password",
     "/dashboard/:path*",
     "/client/:path*",
     "/technician/:path*",

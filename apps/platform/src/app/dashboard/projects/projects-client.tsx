@@ -1,4 +1,5 @@
 "use client";
+import { formatDay, formatMoney } from "@/lib/format";
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -66,25 +67,25 @@ const columns: Column<ProjectWithLocation>[] = [
     key: "start_date",
     label: "Start Date",
     type: "date",
-    render: (row) => row.start_date ? new Date(row.start_date).toLocaleDateString() : "\u2014",
+    render: (row) => row.start_date ? formatDay(row.start_date) : "\u2014",
   },
   {
     key: "end_date",
     label: "End Date",
     type: "date",
-    render: (row) => row.end_date ? new Date(row.end_date).toLocaleDateString() : "\u2014",
+    render: (row) => row.end_date ? formatDay(row.end_date) : "\u2014",
   },
   {
     key: "actual_start_date",
     label: "Actual Start",
     type: "date",
-    render: (row) => row.actual_start_date ? new Date(row.actual_start_date).toLocaleDateString() : "\u2014",
+    render: (row) => row.actual_start_date ? formatDay(row.actual_start_date) : "\u2014",
   },
   {
     key: "actual_end_date",
     label: "Actual End",
     type: "date",
-    render: (row) => row.actual_end_date ? new Date(row.actual_end_date).toLocaleDateString() : "\u2014",
+    render: (row) => row.actual_end_date ? formatDay(row.actual_end_date) : "\u2014",
   },
   {
     key: "completion_percentage",
@@ -106,13 +107,13 @@ const columns: Column<ProjectWithLocation>[] = [
     key: "budget",
     label: "Budget",
     type: "number",
-    render: (row) => row.budget != null ? `$${Number(row.budget).toLocaleString()}` : "\u2014",
+    render: (row) => row.budget != null ? formatMoney(row.budget) : "\u2014",
   },
   {
     key: "actual_cost",
     label: "Actual Cost",
     type: "number",
-    render: (row) => row.actual_cost != null ? `$${Number(row.actual_cost).toLocaleString()}` : "\u2014",
+    render: (row) => row.actual_cost != null ? formatMoney(row.actual_cost) : "\u2014",
   },
   {
     key: "tags",
@@ -127,7 +128,7 @@ const columns: Column<ProjectWithLocation>[] = [
     key: "created_at",
     label: "Created",
     type: "date",
-    render: (row) => new Date(row.created_at).toLocaleDateString(),
+    render: (row) => formatDay(row.created_at),
   },
 ];
 

@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/format";
 import Link from "next/link";
 import { createServerClient } from "@fox/supabase/client/server";
 import { ChevronRight, AlertTriangle, FileText } from "lucide-react";
@@ -79,11 +80,7 @@ export async function Visits({ actionId }: { actionId: string }) {
                 </p>
                 <p className="text-xs text-stone-400">
                   {when
-                    ? new Date(when).toLocaleDateString(undefined, {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })
+                    ? formatDate(when)
                     : "Not submitted"}
                 </p>
               </div>

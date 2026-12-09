@@ -1,9 +1,12 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  Menu,
+  X,
   ClipboardList,
   FolderOpen,
   FileText,
@@ -32,13 +35,105 @@ const NAV = [
   { href: "/client/invoices", label: "Invoices", icon: Receipt },
 ] as const;
 
-export function ClientSidebar({
-  email,
-  orgName,
-}: {
-  email: string;
-  orgName: string;
-}) {
+type Identity = { email: string; orgName: string };
+
+/** The desktop sidebar: always there from lg up, hidden below. */
+export function ClientSidebar(props: Identity) {
+  return (
+    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-portal-border bg-portal-sunken lg:flex">
+      <SidebarContent {...props} />
+    </aside>
+  );
+}
+
+/**
+ * Below lg the sidebar would take a quarter of a phone's width on every
+ * page, so it gives way to a slim top bar whose menu button opens the same
+ * navigation as a drawer.
+ */
+export function ClientMobileNav(props: Identity) {
+  const pathname = usePathname();
+  // Remember which page the drawer was opened on rather than a plain boolean:
+  // once a link inside it changes the path, the drawer no longer matches and
+  // is closed, with no effect needed to notice the navigation.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const button = menuButton.current;
+    closeButton.current?.focus();
+    // The page behind should not scroll under a finger on the drawer.
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpenOn(null);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      // Hand focus back to where the keyboard user started.
+      button?.focus();
+    };
+  }, [open]);
+
+  const initial = (props.orgName || "O")[0].toUpperCase();
+
+  return (
+    <>
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-portal-border bg-portal-sunken/95 px-4 py-3 backdrop-blur lg:hidden">
+        <button
+          ref={menuButton}
+          type="button"
+          onClick={() => setOpenOn(pathname)}
+          aria-label="Open menu"
+          aria-expanded={open}
+          aria-controls="client-mobile-nav"
+          className="-ml-1 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-portal-text transition-colors hover:bg-portal-surface"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-portal-text text-xs font-extrabold text-white">
+          {initial}
+        </div>
+        <p className="min-w-0 flex-1 truncate text-sm font-extrabold text-portal-text">{props.orgName}</p>
+      </header>
+
+      {open && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div
+            aria-hidden="true"
+            onClick={() => setOpenOn(null)}
+            className="absolute inset-0 bg-portal-text/30"
+          />
+          <div
+            id="client-mobile-nav"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-portal-border bg-portal-sunken shadow-xl"
+          >
+            <button
+              ref={closeButton}
+              type="button"
+              onClick={() => setOpenOn(null)}
+              aria-label="Close menu"
+              className="absolute top-4 right-3 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-portal-dim transition-colors hover:bg-portal-surface hover:text-portal-text"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <SidebarContent {...props} />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SidebarContent({ email, orgName }: Identity) {
   const pathname = usePathname();
 
   function isActive(href: string, prefix?: string) {
@@ -49,8 +144,8 @@ export function ClientSidebar({
   const initial = (orgName || "O")[0].toUpperCase();
 
   return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-portal-border bg-portal-sunken">
-      <div className="flex items-center gap-3 border-b border-portal-border px-5 py-4">
+    <>
+      <div className="flex items-center gap-3 border-b border-portal-border py-4 pr-12 pl-5 lg:pr-5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-portal-text text-sm font-extrabold text-white">
           {initial}
         </div>
@@ -59,7 +154,7 @@ export function ClientSidebar({
         </p>
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-4">
+      <nav aria-label="Client portal" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV.map((item) => {
           const Icon = item.icon;
           const active = isActive(
@@ -72,6 +167,7 @@ export function ClientSidebar({
             <div key={item.label}>
               <Link
                 href={item.href}
+                aria-current={active && !children ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2.5 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors",
                   active
@@ -129,11 +225,12 @@ export function ClientSidebar({
       </div>
 
       <div className="flex items-center justify-center gap-1.5 border-t border-portal-border-soft px-4 py-2.5">
-        <img src="/fox-logo.png" alt="Fox" className="h-4 w-4" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/fox-logo.png" alt="" className="h-4 w-4" />
         <span className="font-[family-name:var(--font-heading)] text-[11px] font-semibold tracking-[-0.02em] text-portal-muted">
           Fox<span className="text-fox-orange/60">Network</span>
         </span>
       </div>
-    </aside>
+    </>
   );
 }

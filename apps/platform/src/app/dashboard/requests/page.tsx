@@ -1,3 +1,4 @@
+import { formatDateTime, formatMoney, humanize } from "@/lib/format";
 import { getAuthUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import {
@@ -43,13 +44,7 @@ const PRIORITY_LABEL: Record<string, string> = {
 };
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDateTime(iso) ?? "—";
 }
 
 export default async function RequestsPage({
@@ -119,7 +114,7 @@ export default async function RequestsPage({
                     {r.organization?.name ?? "—"}
                   </td>
                   <td className="px-3.5 py-2.5">
-                    <p className="font-medium text-stone-800">{r.name}</p>
+                    <p className="font-medium text-stone-800">{r.name.replace(/^\w/, (c) => c.toUpperCase())}</p>
                     {r.description && (
                       <p className="mt-0.5 max-w-xs truncate text-xs text-stone-500">
                         {r.description}
@@ -133,14 +128,14 @@ export default async function RequestsPage({
                     ) : null}
                   </td>
                   <td className="px-3.5 py-2.5 text-stone-600">
-                    {r.category ?? "—"}
+                    {r.category ? humanize(r.category) : "—"}
                   </td>
                   <td className="px-3.5 py-2.5 text-stone-600">
                     {PRIORITY_LABEL[r.priority] ?? r.priority}
                   </td>
                   <td className="px-3.5 py-2.5">
                     <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                      className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                         APPROVAL_STYLE[r.approval_status] ??
                         "border-stone-200 bg-stone-50 text-stone-600"
                       }`}
@@ -148,9 +143,9 @@ export default async function RequestsPage({
                       {APPROVAL_LABEL[r.approval_status] ?? r.approval_status}
                     </span>
                   </td>
-                  <td className="px-3.5 py-2.5 text-right font-mono text-stone-700">
+                  <td className="whitespace-nowrap px-3.5 py-2.5 text-right font-mono text-stone-700">
                     {r.estimated_cost != null
-                      ? `€${Number(r.estimated_cost).toFixed(0)}`
+                      ? formatMoney(r.estimated_cost)
                       : "—"}
                   </td>
                   <td className="px-3.5 py-2.5 text-right text-xs text-stone-500">

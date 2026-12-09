@@ -3,7 +3,8 @@ import {
   getClientDocuments,
   downloadClientDocument,
 } from "@fox/supabase/actions/client-documents";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { formatDate } from "@/lib/format";
+import { DownloadButton } from "../../download-button";
 import { UploadPanel } from "./upload-panel";
 import { EmptyState, Notice, PageHeader, buttonSecondary } from "../../portal-ui";
 import { DeleteDocument } from "./delete-document";
@@ -15,21 +16,13 @@ function formatSize(bytes: number | null) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
 function iconFor(mime: string | null) {
   if (mime?.startsWith("image/")) return FileImage;
   if (mime === "application/pdf") return FileText;
   return FileIcon;
 }
 
-export default async function ClientLibraryPage({
+export default async function ClientSopsPage({
   searchParams,
 }: {
   searchParams: Promise<{ success?: string; error?: string }>;
@@ -40,7 +33,7 @@ export default async function ClientLibraryPage({
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Library"
+        title="SOPs"
         sub="Your standard operating procedures and reference documents. Our team works to what you put here."
       />
 
@@ -90,15 +83,14 @@ export default async function ClientLibraryPage({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <form action={downloadClientDocument}>
-                    <input type="hidden" name="id" value={doc.id} />
-                    <SubmitButton
-                      pendingLabel="Opening…"
-                      className={buttonSecondary}
-                    >
-                      Download
-                    </SubmitButton>
-                  </form>
+                  <DownloadButton
+                    id={doc.id}
+                    action={downloadClientDocument}
+                    className={buttonSecondary}
+                    label={`Download ${doc.file_name}`}
+                  >
+                    Download
+                  </DownloadButton>
                   <DeleteDocument id={doc.id} name={doc.file_name} />
                 </div>
               </li>

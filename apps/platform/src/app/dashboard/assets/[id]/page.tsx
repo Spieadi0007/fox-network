@@ -1,3 +1,4 @@
+import { formatDay, formatMoney } from "@/lib/format";
 import { getAuthUser } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { getAsset } from "@fox/supabase/actions/assets";
@@ -17,7 +18,7 @@ import {
 } from "@/components/record";
 import { AssetDetailClient } from "./asset-detail-client";
 
-const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString() : null);
+const day = (v: string | null | undefined) => (v ? formatDay(v) : null);
 const mono = (v: string | null | undefined) =>
   v ? <span className="font-mono text-[13px]">{v}</span> : null;
 
@@ -102,7 +103,7 @@ export default async function AssetDetailPage({
         <FieldGrid>
           <Field label="Purchase date">{day(asset.purchase_date)}</Field>
           <Field label="Purchase cost">
-            {asset.purchase_cost != null && `${Number(asset.purchase_cost).toLocaleString("fr-FR")} €`}
+            {asset.purchase_cost != null && formatMoney(asset.purchase_cost)}
           </Field>
           <Field label="Install date">{day(asset.install_date)}</Field>
           <Field label="Warranty end">{day(asset.warranty_end)}</Field>

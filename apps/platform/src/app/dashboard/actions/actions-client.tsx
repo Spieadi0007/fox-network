@@ -1,4 +1,5 @@
 "use client";
+import { formatDay, formatMoney, humanize } from "@/lib/format";
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -83,7 +84,7 @@ const columns: Column<ActionWithJoins>[] = [
   {
     key: "category",
     label: "Category",
-    render: (row) => row.category ?? "\u2014",
+    render: (row) => (row.category ? humanize(row.category) : "\u2014"),
   },
   {
     key: "assigned_to",
@@ -95,31 +96,31 @@ const columns: Column<ActionWithJoins>[] = [
     key: "due_date",
     label: "Due Date",
     type: "date",
-    render: (row) => row.due_date ? new Date(row.due_date).toLocaleDateString() : "\u2014",
+    render: (row) => row.due_date ? formatDay(row.due_date) : "\u2014",
   },
   {
     key: "scheduled_start",
     label: "Sched. Start",
     type: "date",
-    render: (row) => row.scheduled_start ? new Date(row.scheduled_start).toLocaleDateString() : "\u2014",
+    render: (row) => row.scheduled_start ? formatDay(row.scheduled_start) : "\u2014",
   },
   {
     key: "scheduled_end",
     label: "Sched. End",
     type: "date",
-    render: (row) => row.scheduled_end ? new Date(row.scheduled_end).toLocaleDateString() : "\u2014",
+    render: (row) => row.scheduled_end ? formatDay(row.scheduled_end) : "\u2014",
   },
   {
     key: "actual_start",
     label: "Actual Start",
     type: "date",
-    render: (row) => row.actual_start ? new Date(row.actual_start).toLocaleDateString() : "\u2014",
+    render: (row) => row.actual_start ? formatDay(row.actual_start) : "\u2014",
   },
   {
     key: "actual_end",
     label: "Actual End",
     type: "date",
-    render: (row) => row.actual_end ? new Date(row.actual_end).toLocaleDateString() : "\u2014",
+    render: (row) => row.actual_end ? formatDay(row.actual_end) : "\u2014",
   },
   {
     key: "estimated_duration_min",
@@ -137,13 +138,13 @@ const columns: Column<ActionWithJoins>[] = [
     key: "estimated_cost",
     label: "Est. Cost",
     type: "number",
-    render: (row) => row.estimated_cost != null ? `$${Number(row.estimated_cost).toLocaleString()}` : "\u2014",
+    render: (row) => row.estimated_cost != null ? formatMoney(row.estimated_cost) : "\u2014",
   },
   {
     key: "actual_cost",
     label: "Actual Cost",
     type: "number",
-    render: (row) => row.actual_cost != null ? `$${Number(row.actual_cost).toLocaleString()}` : "\u2014",
+    render: (row) => row.actual_cost != null ? formatMoney(row.actual_cost) : "\u2014",
   },
   {
     key: "tags",
@@ -158,7 +159,7 @@ const columns: Column<ActionWithJoins>[] = [
     key: "created_at",
     label: "Created",
     type: "date",
-    render: (row) => new Date(row.created_at).toLocaleDateString(),
+    render: (row) => formatDay(row.created_at),
   },
 ];
 

@@ -63,12 +63,20 @@ function SignInForm() {
             />
           </div>
           <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-portal-text"
-            >
-              Password
-            </label>
+            <div className="flex items-baseline justify-between gap-3">
+              <label
+                htmlFor="password"
+                className="block text-sm font-medium text-portal-text"
+              >
+                Password
+              </label>
+              <Link
+                href="/client/forgot-password"
+                className="text-xs font-semibold text-portal-accent transition-colors hover:text-portal-text"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="password"
               name="password"

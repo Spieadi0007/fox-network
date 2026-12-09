@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { getAuthUser } from "@/lib/auth";
 import { ArrowRight, Plus } from "lucide-react";
+import { formatDateTime, formatMoney, humanize } from "@/lib/format";
 import { ClickableRow } from "./clickable-row";
 import {
   ApprovalPill,
@@ -11,6 +12,8 @@ import {
   PageHeader,
   SLA_LABEL,
   buttonPrimary,
+  networkLabel,
+  requestTitle,
   tableCls,
   tableWrapCls,
   tbodyCls,
@@ -29,16 +32,6 @@ type RequestRow = {
   description: string | null;
   created_at: string;
 };
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 export default async function ClientDashboardPage({
   searchParams,
@@ -110,22 +103,27 @@ export default async function ClientDashboardPage({
               {requests.map((r) => (
                 <ClickableRow key={r.id} href={`/client/requests/${r.id}`} className="text-sm">
                   <td className="px-5 py-4">
-                    <p className="font-semibold text-portal-text">{r.name}</p>
+                    <Link
+                      href={`/client/requests/${r.id}`}
+                      className="rounded font-semibold text-portal-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-portal-accent"
+                    >
+                      {requestTitle(r.name)}
+                    </Link>
                     {r.description && (
                       <p className="mt-0.5 max-w-[320px] truncate text-[13px] text-portal-dim">{r.description}</p>
                     )}
                   </td>
                   <td className="px-5 py-4 text-portal-dim">
-                    {r.category ?? <span className="italic text-portal-muted">—</span>}
+                    {networkLabel(r.category) ?? <span className="italic text-portal-muted">—</span>}
                   </td>
-                  <td className="px-5 py-4 text-portal-text">{SLA_LABEL[r.priority] ?? r.priority}</td>
+                  <td className="px-5 py-4 text-portal-text">{SLA_LABEL[r.priority] ?? humanize(r.priority)}</td>
                   <td className="px-5 py-4">
                     <ApprovalPill status={r.approval_status} size="sm" />
                   </td>
                   <td className="px-5 py-4 text-right font-mono text-portal-text">
-                    {r.estimated_cost != null ? `€${Number(r.estimated_cost).toFixed(0)}` : "—"}
+                    {formatMoney(r.estimated_cost) ?? "—"}
                   </td>
-                  <td className="px-5 py-4 text-right text-[13px] text-portal-dim">{formatDate(r.created_at)}</td>
+                  <td className="px-5 py-4 text-right text-[13px] text-portal-dim">{formatDateTime(r.created_at)}</td>
                 </ClickableRow>
               ))}
             </tbody>
