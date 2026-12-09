@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Menu, X } from "lucide-react";
+import { Menu, Wrench, X } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Container } from "@/components/container";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -62,6 +62,15 @@ export function Navbar() {
             </Link>
           ))}
 
+          {/* For the other side of the marketplace: technicians who want work. */}
+          <Link
+            href="/technicians"
+            className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-stone-200/80 bg-white/60 px-3 py-1.5 text-[12.5px] font-medium text-stone-600 transition-all hover:border-stone-300 hover:text-stone-900"
+          >
+            <Wrench size={13} className="text-brand" />
+            {t("technicians")}
+          </Link>
+
           <LanguageSwitcher className="ml-3" />
 
           <div className="ml-3 h-5 w-px bg-stone-200" />
@@ -107,6 +116,14 @@ export function Navbar() {
                 {t(s.key)}
               </Link>
             ))}
+            <Link
+              href="/technicians"
+              className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-stone-500 hover:bg-stone-50 hover:text-stone-900"
+              onClick={() => setMobileOpen(false)}
+            >
+              <Wrench size={14} className="text-brand" />
+              {t("technicians")}
+            </Link>
             <a
               href={site.clientSignIn}
               className="rounded-lg px-3 py-2.5 text-sm font-medium text-stone-500 hover:bg-stone-50 hover:text-stone-900"
