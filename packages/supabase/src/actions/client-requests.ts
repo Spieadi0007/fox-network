@@ -130,7 +130,7 @@ export async function approveRequest(formData: FormData) {
     .single();
 
   // 3) Action (the dispatchable job)
-  await db.from("actions").insert({
+  const { error: jobError } = await db.from("actions").insert({
     name: req.name,
     description: req.description,
     project_id: project?.id,
@@ -141,9 +141,17 @@ export async function approveRequest(formData: FormData) {
     estimated_cost: req.estimated_cost,
     category: req.category,
     approval_status: "approved",
+    // Points back at the client's request, so the job's progress is copied
+    // onto it and the client can follow it (migration 042).
+    client_request_id: requestId,
     organization_id: orgId,
     created_by: userId,
   });
+  if (jobError) {
+    // Most likely approved twice: the link to the request is unique.
+    console.error("approveRequest: job insert failed", jobError.message);
+    redirect("/dashboard/requests?done=Could+not+approve+this+request%2C+it+may+already+have+a+job");
+  }
 
   // 4) Mark the client's request approved (fox_staff update bypass)
   await db

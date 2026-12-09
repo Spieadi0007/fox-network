@@ -6,7 +6,7 @@ import { ArrowRight, Plus } from "lucide-react";
 import { formatDateTime, formatMoney, humanize } from "@/lib/format";
 import { ClickableRow } from "./clickable-row";
 import {
-  ApprovalPill,
+  RequestPill,
   EmptyState,
   Notice,
   PageHeader,
@@ -26,6 +26,7 @@ type RequestRow = {
   name: string;
   status: string;
   approval_status: string;
+  scheduled_start: string | null;
   priority: string;
   category: string | null;
   estimated_cost: number | null;
@@ -53,7 +54,7 @@ export default async function ClientDashboardPage({
   const { data: rows } = await db
     .from("actions")
     .select(
-      "id, name, status, approval_status, priority, category, estimated_cost, description, created_at",
+      "id, name, status, approval_status, priority, category, estimated_cost, description, created_at, scheduled_start",
     )
     .eq("organization_id", user.organizationId)
     .order("created_at", { ascending: false });
@@ -118,7 +119,7 @@ export default async function ClientDashboardPage({
                   </td>
                   <td className="px-5 py-4 text-portal-text">{SLA_LABEL[r.priority] ?? humanize(r.priority)}</td>
                   <td className="px-5 py-4">
-                    <ApprovalPill status={r.approval_status} size="sm" />
+                    <RequestPill approval={r.approval_status} status={r.status} scheduledStart={r.scheduled_start} size="sm" />
                   </td>
                   <td className="px-5 py-4 text-right font-mono text-portal-text">
                     {formatMoney(r.estimated_cost) ?? "—"}

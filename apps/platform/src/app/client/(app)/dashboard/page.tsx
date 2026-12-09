@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { formatDate, humanize } from "@/lib/format";
 import {
-  ApprovalPill,
+  RequestPill,
   Card,
   EmptyState,
   Notice,
@@ -31,6 +31,7 @@ type RequestRow = {
   name: string;
   status: string;
   approval_status: string;
+  scheduled_start: string | null;
   priority: string;
   created_at: string;
 };
@@ -54,7 +55,7 @@ export default async function ClientOverviewPage({
   const [{ data: rows }, { count: documentCount }] = await Promise.all([
     db
       .from("actions")
-      .select("id, name, status, approval_status, priority, created_at")
+      .select("id, name, status, approval_status, priority, created_at, scheduled_start")
       .eq("organization_id", user.organizationId)
       .order("created_at", { ascending: false }),
     db
@@ -136,7 +137,7 @@ export default async function ClientOverviewPage({
                       {SLA_LABEL[r.priority] ?? humanize(r.priority)} · {formatDate(r.created_at)}
                     </p>
                   </div>
-                  <ApprovalPill status={r.approval_status} size="sm" />
+                  <RequestPill approval={r.approval_status} status={r.status} scheduledStart={r.scheduled_start} size="sm" />
                 </Link>
               </li>
             ))}
