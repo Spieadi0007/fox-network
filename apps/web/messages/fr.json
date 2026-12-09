@@ -23,6 +23,10 @@
     "karim": {
       "title": "Karim Adaimi — FoxNetwork",
       "description": "Fondateur & CEO de FoxNetwork, la maintenance terrain des réseaux de consignes, de distributeurs et de bornes de recharge."
+    },
+    "technicians": {
+      "title": "Devenir technicien FoxNetwork",
+      "description": "Technicien terrain sur consignes, DAB ou bornes de recharge ? Inscrivez-vous chez FoxNetwork et recevez des interventions rémunérées près de chez vous."
     }
   },
   "nav": {
@@ -33,7 +37,8 @@
     "cta": "Commencer",
     "openMenu": "Ouvrir le menu",
     "closeMenu": "Fermer le menu",
-    "switchLanguage": "Changer de langue"
+    "switchLanguage": "Changer de langue",
+    "technicians": "Techniciens"
   },
   "hero": {
     "badge": "Maintenance as a Service",
@@ -472,5 +477,74 @@
     "copyPhone": "Copier le numéro de téléphone",
     "close": "Fermer",
     "done": "Terminé"
+  },
+  "technicians": {
+    "eyebrow": "Pour les techniciens",
+    "title": "Des missions payées près de chez vous.",
+    "subtitle": "FoxNetwork assure la maintenance de consignes colis, de DAB et de bornes de recharge partout en Europe. Nous constituons notre réseau de techniciens terrain. Inscrivez-vous en deux minutes, nous vous appelons dès qu'il y a du travail dans votre secteur.",
+    "perks": {
+      "nearby": {
+        "title": "Près de chez vous",
+        "body": "Les missions sont attribuées selon votre secteur, pas à l'autre bout du pays."
+      },
+      "pay": {
+        "title": "Prix fixe par mission",
+        "body": "Vous connaissez la rémunération avant d'accepter."
+      },
+      "schedule": {
+        "title": "Vous choisissez",
+        "body": "Prenez les missions qui vous conviennent, en indépendant ou en plus de votre société."
+      },
+      "app": {
+        "title": "Guidé sur site",
+        "body": "Notre application vous accompagne étape par étape, avec photos et validation."
+      }
+    },
+    "footnote": "Gratuit et sans engagement. Vos coordonnées servent uniquement à vous proposer des missions.",
+    "form": {
+      "title": "Inscription technicien",
+      "subtitle": "Dites-nous qui vous êtes et où vous intervenez.",
+      "firstName": "Prénom",
+      "lastName": "Nom",
+      "email": "E-mail",
+      "emailPlaceholder": "vous@exemple.fr",
+      "phone": "Téléphone",
+      "phonePlaceholder": "06 12 34 56 78",
+      "city": "Ville",
+      "cityPlaceholder": "Commencez à taper votre ville",
+      "cityHint": "Choisissez votre ville dans la liste.",
+      "address": "Adresse",
+      "optional": "facultatif",
+      "addressPlaceholder": "Numéro et rue à {city}",
+      "addressPlaceholderNoCity": "Choisissez d'abord une ville, ou tapez votre rue",
+      "noResults": "Aucun résultat. Continuez à taper, ou laissez tel quel.",
+      "workTypes": "Sur quoi intervenez-vous ?",
+      "work": {
+        "lockers": "Consignes colis",
+        "atms": "DAB",
+        "ev_chargers": "Bornes de recharge",
+        "other": "Autres équipements"
+      },
+      "experience": "Années d'expérience",
+      "experiencePlaceholder": "Choisir",
+      "years": {
+        "under_2": "Moins de 2 ans",
+        "2_5": "2 à 5 ans",
+        "5_10": "5 à 10 ans",
+        "10_plus": "Plus de 10 ans"
+      },
+      "submit": "M'inscrire",
+      "submitting": "Envoi…",
+      "consent": "En vous inscrivant, vous acceptez que FoxNetwork vous contacte pour des missions. Voir notre <privacy>politique de confidentialité</privacy>.",
+      "errorRequired": "Champ requis.",
+      "errorEmail": "Saisissez une adresse e-mail valide.",
+      "errorPhone": "Saisissez un numéro de téléphone valide.",
+      "errorCity": "Indiquez votre ville.",
+      "errorWorkTypes": "Choisissez au moins une option.",
+      "errorGeneric": "Impossible d'enregistrer vos informations. Réessayez, ou écrivez-nous à {email}.",
+      "successTitle": "Vous êtes inscrit",
+      "successBody": "Merci ! Nous vous recontactons dès qu'il y a du travail près de chez vous.",
+      "successBack": "Retour à FoxNetwork"
+    }
   }
 }
