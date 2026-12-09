@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { createAnonClient } from "@/lib/supabase";
-import { notifyNewTechnician, type TechnicianAlert } from "@/lib/slack";
+import { sendTechnicianToAirtable, type TechnicianRecord } from "@/lib/airtable";
 import { routing, type Locale } from "@/i18n/routing";
 import { site } from "@/lib/site";
 
@@ -28,8 +28,9 @@ const EXPERIENCE = new Set(["under_2", "2_5", "5_10", "10_plus"]);
  * "Become a FoxNetwork technician" on the landing site.
  *
  * Supabase is the record: the visitor is told it worked only once the row is
- * in. Slack is told afterwards, off the response, so a slow or broken webhook
- * never costs us the sign-up or keeps the technician waiting.
+ * in. The copy to Airtable (where the team works the list, and whose
+ * automation posts to Slack) goes afterwards, off the response, so a slow
+ * Airtable never costs us the sign-up or keeps the technician waiting.
  */
 export async function registerTechnician(
   _prev: TechnicianState,
@@ -72,7 +73,7 @@ export async function registerTechnician(
   }
 
   const num = (v: string) => (v && Number.isFinite(Number(v)) ? Number(v) : null);
-  const alert: TechnicianAlert = {
+  const alert: TechnicianRecord = {
     firstName: values.firstName,
     lastName: values.lastName,
     email: values.email.toLowerCase(),
@@ -116,7 +117,7 @@ export async function registerTechnician(
     };
   }
 
-  after(() => notifyNewTechnician(alert));
+  after(() => sendTechnicianToAirtable(alert));
 
   return { status: "success" };
 }

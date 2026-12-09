@@ -5,6 +5,10 @@
  *   - the quote form, which saves to Supabase first and copies here;
  *   - Karim's Web Summit page, where Airtable is the only destination.
  *
+ * Technician sign-ups go to their own table ("Technicians"), copied after
+ * the Supabase row is in. Slack alerts are Airtable automations on these
+ * tables, not code here.
+ *
  * Without the env vars nothing is sent, so local dev and preview deployments
  * don't need an Airtable base.
  *
@@ -43,6 +47,7 @@ function config() {
     baseId,
     leads: process.env.AIRTABLE_QUOTES_TABLE ?? "Website leads",
     companies: process.env.AIRTABLE_COMPANIES_TABLE ?? "Companies",
+    technicians: process.env.AIRTABLE_TECHNICIANS_TABLE ?? "Technicians",
   };
 }
 
@@ -168,4 +173,80 @@ export async function sendContactToAirtable(
     Message: contact.message ?? undefined,
     Language: contact.locale,
   });
+}
+
+export type TechnicianRecord = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  city: string;
+  address: string | null;
+  postcode: string | null;
+  countryCode: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  workTypes: string[];
+  experience: string | null;
+  locale: string;
+};
+
+const WORK_LABEL: Record<string, string> = {
+  lockers: "Parcel lockers",
+  atms: "ATMs",
+  ev_chargers: "EV chargers",
+  other: "Other equipment",
+};
+
+const EXPERIENCE_LABEL: Record<string, string> = {
+  under_2: "Under 2 years",
+  "2_5": "2–5 years",
+  "5_10": "5–10 years",
+  "10_plus": "10+ years",
+};
+
+/** True once the technician is in Airtable; failures are logged, never thrown. */
+export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boolean> {
+  const cfg = config();
+  if (!cfg) {
+    console.error("Airtable is not configured; technician not sent.");
+    return false;
+  }
+  const map =
+    t.latitude != null && t.longitude != null
+      ? `https://www.openstreetmap.org/?mlat=${t.latitude}&mlon=${t.longitude}#map=15/${t.latitude}/${t.longitude}`
+      : undefined;
+  try {
+    await airtable(cfg, cfg.technicians, {
+      method: "POST",
+      body: {
+        records: [
+          {
+            fields: {
+              Name: `${t.firstName} ${t.lastName}`,
+              "First name": t.firstName,
+              "Last name": t.lastName,
+              Email: t.email,
+              Phone: t.phone,
+              City: t.city,
+              Address: t.address ?? undefined,
+              Postcode: t.postcode ?? undefined,
+              Country: t.countryCode ?? undefined,
+              Map: map,
+              "Works on": t.workTypes.map((w) => WORK_LABEL[w] ?? w),
+              Experience: t.experience ? EXPERIENCE_LABEL[t.experience] : undefined,
+              Status: "New",
+              Language: t.locale,
+              "Submitted at": new Date().toISOString(),
+            },
+          },
+        ],
+        typecast: true,
+      },
+    });
+    return true;
+  } catch (err) {
+    console.error("Airtable technician failed:", err);
+    return false;
+  }
 }
