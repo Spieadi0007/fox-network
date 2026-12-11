@@ -6,6 +6,8 @@ import { createAnonClient } from "@/lib/supabase";
 import { sendTechnicianToAirtable, type TechnicianRecord } from "@/lib/airtable";
 import { routing, type Locale } from "@/i18n/routing";
 import { site } from "@/lib/site";
+import { sendEmail } from "@/lib/email";
+import { buildTechnicianConfirmation } from "./confirmation-email";
 
 export type TechnicianState = {
   status: "idle" | "success" | "error";
@@ -122,7 +124,18 @@ export async function registerTechnician(
     };
   }
 
-  after(() => sendTechnicianToAirtable(alert));
+  // Both go after the response: the copy to Airtable (whose automation posts
+  // to Slack) and the "thanks, we'll call you" email to the technician.
+  after(async () => {
+    await Promise.all([
+      sendTechnicianToAirtable(alert),
+      sendEmail(
+        buildTechnicianConfirmation({ to: alert.email, firstName: alert.firstName, locale }),
+      ).then((r) => {
+        if (!r.sent) console.error("technician confirmation email not sent:", r.reason);
+      }),
+    ]);
+  });
 
   return { status: "success" };
 }
