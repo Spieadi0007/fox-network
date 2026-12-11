@@ -518,15 +518,6 @@
       "addressPlaceholder": "Numéro et rue à {city}",
       "addressPlaceholderNoCity": "Choisissez d'abord une ville, ou tapez votre rue",
       "noResults": "Aucun résultat. Continuez à taper, ou laissez tel quel.",
-      "workTypes": "Sur quoi intervenez-vous ?",
-      "work": {
-        "lockers": "Consignes colis",
-        "atms": "DAB",
-        "ev_chargers": "Bornes de recharge",
-        "other": "Autres équipements"
-      },
-      "workOtherLabel": "Quels autres équipements ?",
-      "workOtherPlaceholder": "ex. distributeurs automatiques, terminaux de paiement",
       "experience": "Années d'expérience",
       "experiencePlaceholder": "Choisir",
       "years": {
@@ -542,12 +533,10 @@
       "errorEmail": "Saisissez une adresse e-mail valide.",
       "errorPhone": "Saisissez un numéro de téléphone valide.",
       "errorCity": "Indiquez votre ville.",
-      "errorWorkTypes": "Choisissez au moins une option.",
       "errorGeneric": "Impossible d'enregistrer vos informations. Réessayez, ou écrivez-nous à {email}.",
       "successTitle": "Vous êtes inscrit",
       "successBody": "Merci ! Nous vous recontactons dès qu'il y a du travail près de chez vous.",
       "successBack": "Retour à FoxNetwork",
-      "errorWorkOther": "Précisez les autres équipements sur lesquels vous intervenez.",
       "additionalTitle": "Informations complémentaires",
       "linkedin": "Profil LinkedIn",
       "linkedinPlaceholder": "linkedin.com/in/votre-nom",

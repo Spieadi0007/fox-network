@@ -186,9 +186,6 @@ export type TechnicianRecord = {
   countryCode: string | null;
   latitude: number | null;
   longitude: number | null;
-  workTypes: string[];
-  /** What "Other equipment" is, in their words. */
-  workOther: string | null;
   linkedin: string | null;
   certifications: string[];
   experience: string | null;
@@ -201,13 +198,6 @@ export type TechnicianFile = {
   filename: string;
   contentType: string;
   bytes: Uint8Array;
-};
-
-const WORK_LABEL: Record<string, string> = {
-  lockers: "Parcel lockers",
-  atms: "ATMs",
-  ev_chargers: "EV chargers",
-  other: "Other equipment",
 };
 
 const CERTIFICATION_LABEL: Record<string, string> = {
@@ -257,8 +247,6 @@ export async function sendTechnicianToAirtable(
               Postcode: t.postcode ?? undefined,
               Country: t.countryCode ?? undefined,
               Map: map,
-              "Works on": t.workTypes.map((w) => WORK_LABEL[w] ?? w),
-              "Other equipment": t.workOther ?? undefined,
               LinkedIn: t.linkedin ?? undefined,
               Certifications: t.certifications.map((c) => CERTIFICATION_LABEL[c] ?? c),
               Experience: t.experience ? EXPERIENCE_LABEL[t.experience] : undefined,

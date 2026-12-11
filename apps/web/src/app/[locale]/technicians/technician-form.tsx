@@ -17,7 +17,6 @@ import {
   fileType,
 } from "./documents";
 
-const WORK_TYPES = ["lockers", "atms", "ev_chargers", "other"] as const;
 const EXPERIENCE = ["under_2", "2_5", "5_10", "10_plus"] as const;
 
 const labelCls = "block text-sm font-medium text-stone-700";
@@ -138,7 +137,6 @@ export function TechnicianForm() {
   // state so they survive a failed submit along with everything else.
   const [city, setCity] = useState<Place | null>(null);
   const [address, setAddress] = useState<Place | null>(null);
-  const [work, setWork] = useState<string[]>([]);
   // Checked here before sending, so a too-big file doesn't cost a round trip
   // (and the files with it: a browser can't refill a file input).
   const [fileError, setFileError] = useState<string | null>(null);
@@ -176,8 +174,6 @@ export function TechnicianForm() {
   }
 
   const fe = state.fieldErrors ?? {};
-  // After a failed submit the server sends back what was ticked.
-  const ticked = state.workTypes && work.length === 0 ? state.workTypes : work;
   const near = city ? { lat: city.lat, lon: city.lon } : null;
   const country = address?.countryCode ?? city?.countryCode ?? v.countryCode ?? "";
 
@@ -305,76 +301,6 @@ export function TechnicianForm() {
           inputClassName={inputCls}
           labelClassName={labelCls}
         />
-
-        <fieldset>
-          <legend className={labelCls}>{t("workTypes")}</legend>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {WORK_TYPES.map((w) => {
-              const on = ticked.includes(w);
-              return (
-                <label
-                  key={w}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors",
-                    on
-                      ? "border-stone-900 bg-stone-900 text-white"
-                      : "border-stone-200 bg-white text-stone-700 hover:border-stone-300",
-                  )}
-                >
-                  <input
-                    type="checkbox"
-                    name="workTypes"
-                    value={w}
-                    checked={on}
-                    onChange={(e) =>
-                      setWork((cur) => {
-                        const base = cur.length === 0 && state.workTypes ? state.workTypes : cur;
-                        return e.target.checked ? [...base, w] : base.filter((x) => x !== w);
-                      })
-                    }
-                    className="sr-only"
-                  />
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
-                      on ? "border-white bg-white text-stone-900" : "border-stone-300",
-                    )}
-                  >
-                    {on && <Check className="h-3 w-3" strokeWidth={3} />}
-                  </span>
-                  {t(`work.${w}`)}
-                </label>
-              );
-            })}
-          </div>
-          {fe.workTypes && <p className="mt-1.5 text-xs text-red-600">{fe.workTypes}</p>}
-          {ticked.includes("other") && (
-            <div className="mt-3">
-              <label htmlFor="tech-work-other" className="sr-only">
-                {t("workOtherLabel")}
-              </label>
-              <input
-                id="tech-work-other"
-                name="workOther"
-                type="text"
-                maxLength={200}
-                // Shown because they just ticked "Other", so they're about to type here.
-                autoFocus={work.includes("other")}
-                defaultValue={v.workOther}
-                placeholder={t("workOtherPlaceholder")}
-                aria-invalid={fe.workOther ? true : undefined}
-                aria-describedby={fe.workOther ? "tech-work-other-error" : undefined}
-                className={cn(inputCls, fe.workOther && errorInputCls)}
-              />
-              {fe.workOther && (
-                <p id="tech-work-other-error" className="mt-1.5 text-xs text-red-600">
-                  {fe.workOther}
-                </p>
-              )}
-            </div>
-          )}
-        </fieldset>
 
         <div>
           <label htmlFor="tech-experience" className={labelCls}>

@@ -27,7 +27,6 @@ export type TechnicianState = {
   fieldErrors?: Record<string, string>;
   /** What was typed, so a failed submit doesn't make someone retype it. */
   values?: Record<string, string>;
-  workTypes?: string[];
   certifications?: string[];
 };
 
@@ -35,7 +34,6 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Digits, spaces and the usual separators, at least 6 digits in all.
 const PHONE = /^\+?[\d\s().-]{6,}$/;
 
-const WORK_TYPES = new Set(["lockers", "atms", "ev_chargers", "other"]);
 const EXPERIENCE = new Set(["under_2", "2_5", "5_10", "10_plus"]);
 
 /**
@@ -62,13 +60,9 @@ export async function registerTechnician(
     [
       "firstName", "lastName", "email", "phone",
       "city", "address", "postcode", "countryCode", "lat", "lon",
-      "experience", "workOther", "linkedin",
+      "experience", "linkedin",
     ].map((k) => [k, raw(k)]),
   );
-  const workTypes = formData
-    .getAll("workTypes")
-    .map(String)
-    .filter((w) => WORK_TYPES.has(w));
 
   const fieldErrors: Record<string, string> = {};
   if (!values.firstName) fieldErrors.firstName = t("errorRequired");
@@ -80,10 +74,6 @@ export async function registerTechnician(
     fieldErrors.phone = t("errorPhone");
   }
   if (!values.city) fieldErrors.city = t("errorCity");
-  if (workTypes.length === 0) fieldErrors.workTypes = t("errorWorkTypes");
-  // "Other" only means something with what the other equipment is.
-  const workOther = workTypes.includes("other") ? values.workOther.slice(0, 200) : "";
-  if (workTypes.includes("other") && !workOther) fieldErrors.workOther = t("errorWorkOther");
 
   // Additional info, all optional.
   const certifications = formData
@@ -108,7 +98,7 @@ export async function registerTechnician(
   }
 
   if (Object.keys(fieldErrors).length > 0) {
-    return { status: "error", fieldErrors, values, workTypes, certifications };
+    return { status: "error", fieldErrors, values, certifications };
   }
 
   // Read the files now: the copy to Airtable runs after the response.
@@ -136,8 +126,6 @@ export async function registerTechnician(
     countryCode: values.countryCode ? values.countryCode.toUpperCase().slice(0, 2) : null,
     latitude: num(values.lat),
     longitude: num(values.lon),
-    workTypes,
-    workOther: workOther || null,
     linkedin,
     certifications,
     experience: EXPERIENCE.has(values.experience) ? values.experience : null,
@@ -184,8 +172,6 @@ export async function registerTechnician(
       country_code: alert.countryCode,
       latitude: alert.latitude,
       longitude: alert.longitude,
-      work_types: alert.workTypes,
-      work_other: alert.workOther,
       experience: alert.experience,
       locale: alert.locale,
     });
@@ -196,7 +182,6 @@ export async function registerTechnician(
       status: "error",
       message: t("errorGeneric", { email: site.contactEmail }),
       values,
-      workTypes,
       certifications,
     };
   }
