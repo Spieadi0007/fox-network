@@ -48,7 +48,7 @@ export async function registerTechnician(
     [
       "firstName", "lastName", "email", "phone",
       "city", "address", "postcode", "countryCode", "lat", "lon",
-      "experience",
+      "experience", "workOther",
     ].map((k) => [k, raw(k)]),
   );
   const workTypes = formData
@@ -67,6 +67,9 @@ export async function registerTechnician(
   }
   if (!values.city) fieldErrors.city = t("errorCity");
   if (workTypes.length === 0) fieldErrors.workTypes = t("errorWorkTypes");
+  // "Other" only means something with what the other equipment is.
+  const workOther = workTypes.includes("other") ? values.workOther.slice(0, 200) : "";
+  if (workTypes.includes("other") && !workOther) fieldErrors.workOther = t("errorWorkOther");
 
   if (Object.keys(fieldErrors).length > 0) {
     return { status: "error", fieldErrors, values, workTypes };
@@ -85,6 +88,7 @@ export async function registerTechnician(
     latitude: num(values.lat),
     longitude: num(values.lon),
     workTypes,
+    workOther: workOther || null,
     experience: EXPERIENCE.has(values.experience) ? values.experience : null,
     locale,
   };
@@ -103,6 +107,7 @@ export async function registerTechnician(
       latitude: alert.latitude,
       longitude: alert.longitude,
       work_types: alert.workTypes,
+      work_other: alert.workOther,
       experience: alert.experience,
       locale: alert.locale,
     });

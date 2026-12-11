@@ -275,6 +275,31 @@ export function TechnicianForm() {
             })}
           </div>
           {fe.workTypes && <p className="mt-1.5 text-xs text-red-600">{fe.workTypes}</p>}
+          {ticked.includes("other") && (
+            <div className="mt-3">
+              <label htmlFor="tech-work-other" className="sr-only">
+                {t("workOtherLabel")}
+              </label>
+              <input
+                id="tech-work-other"
+                name="workOther"
+                type="text"
+                maxLength={200}
+                // Shown because they just ticked "Other", so they're about to type here.
+                autoFocus={work.includes("other")}
+                defaultValue={v.workOther}
+                placeholder={t("workOtherPlaceholder")}
+                aria-invalid={fe.workOther ? true : undefined}
+                aria-describedby={fe.workOther ? "tech-work-other-error" : undefined}
+                className={cn(inputCls, fe.workOther && errorInputCls)}
+              />
+              {fe.workOther && (
+                <p id="tech-work-other-error" className="mt-1.5 text-xs text-red-600">
+                  {fe.workOther}
+                </p>
+              )}
+            </div>
+          )}
         </fieldset>
 
         <div>

@@ -525,6 +525,8 @@
         "ev_chargers": "EV chargers",
         "other": "Other equipment"
       },
+      "workOtherLabel": "What other equipment?",
+      "workOtherPlaceholder": "e.g. vending machines, payment terminals",
       "experience": "Years of experience",
       "experiencePlaceholder": "Select",
       "years": {
@@ -544,7 +546,8 @@
       "errorGeneric": "We couldn't save your details. Please try again, or write to {email}.",
       "successTitle": "You're registered",
       "successBody": "Thanks! We'll be in touch when there's work near you.",
-      "successBack": "Back to FoxNetwork"
+      "successBack": "Back to FoxNetwork",
+      "errorWorkOther": "Tell us what other equipment you work on."
     }
   }
 }

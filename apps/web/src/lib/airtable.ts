@@ -187,6 +187,8 @@ export type TechnicianRecord = {
   latitude: number | null;
   longitude: number | null;
   workTypes: string[];
+  /** What "Other equipment" is, in their words. */
+  workOther: string | null;
   experience: string | null;
   locale: string;
 };
@@ -234,6 +236,7 @@ export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boo
               Country: t.countryCode ?? undefined,
               Map: map,
               "Works on": t.workTypes.map((w) => WORK_LABEL[w] ?? w),
+              "Other equipment": t.workOther ?? undefined,
               Experience: t.experience ? EXPERIENCE_LABEL[t.experience] : undefined,
               Status: "New",
               Language: t.locale,
