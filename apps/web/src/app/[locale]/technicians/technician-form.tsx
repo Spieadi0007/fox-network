@@ -3,12 +3,19 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertCircle, Check, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Paperclip } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import type { Place } from "@/app/api/places/route";
 import { registerTechnician, type TechnicianState } from "./actions";
 import { PlaceInput } from "./place-input";
+import {
+  ACCEPT_ATTR,
+  CERTIFICATIONS,
+  MAX_DOCUMENTS,
+  MAX_TOTAL_BYTES,
+  fileType,
+} from "./documents";
 
 const WORK_TYPES = ["lockers", "atms", "ev_chargers", "other"] as const;
 const EXPERIENCE = ["under_2", "2_5", "5_10", "10_plus"] as const;
@@ -75,6 +82,50 @@ function Field({
   );
 }
 
+function FileField({
+  name,
+  label,
+  hint,
+  multiple,
+  error,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  multiple?: boolean;
+  error?: string;
+}) {
+  const id = `tech-${name}`;
+  return (
+    <div>
+      <label htmlFor={id} className={cn(labelCls, "flex items-center gap-1.5")}>
+        <Paperclip className="h-3.5 w-3.5 text-stone-400" aria-hidden />
+        {label}
+      </label>
+      {hint && <p className="mt-0.5 text-xs text-stone-400">{hint}</p>}
+      <input
+        id={id}
+        name={name}
+        type="file"
+        multiple={multiple}
+        accept={ACCEPT_ATTR}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={cn(
+          "mt-1.5 block w-full cursor-pointer rounded-lg border border-dashed border-stone-300 bg-white px-3 py-2 text-sm text-stone-500",
+          "file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-stone-900 file:px-3.5 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-stone-800",
+          error && "border-red-300",
+        )}
+      />
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function TechnicianForm() {
   const t = useTranslations("technicians.form");
   const locale = useLocale();
@@ -88,6 +139,9 @@ export function TechnicianForm() {
   const [city, setCity] = useState<Place | null>(null);
   const [address, setAddress] = useState<Place | null>(null);
   const [work, setWork] = useState<string[]>([]);
+  // Checked here before sending, so a too-big file doesn't cost a round trip
+  // (and the files with it: a browser can't refill a file input).
+  const [fileError, setFileError] = useState<string | null>(null);
 
   // The thanks card is much shorter than the form it replaces, so on a long
   // page it can end up above the fold or under the header. Bring it to view.
@@ -147,7 +201,27 @@ export function TechnicianForm() {
         </div>
       )}
 
-      <form action={formAction} className="mt-6 space-y-4">
+      <form
+        action={formAction}
+        onSubmit={(e) => {
+          const data = new FormData(e.currentTarget);
+          const files = ["resume", "documents"].flatMap((k) =>
+            data.getAll(k).filter((f): f is File => f instanceof File && f.size > 0),
+          );
+          const docs = data.getAll("documents").filter((f) => f instanceof File && f.size > 0);
+          const problem =
+            docs.length > MAX_DOCUMENTS
+              ? t("errorTooManyFiles", { max: MAX_DOCUMENTS })
+              : files.some((f) => !fileType(f))
+                ? t("errorFileType")
+                : files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL_BYTES
+                  ? t("errorFilesTooBig")
+                  : null;
+          setFileError(problem);
+          if (problem) e.preventDefault();
+        }}
+        className="mt-6 space-y-4"
+      >
         <input type="hidden" name="locale" value={locale} />
         {/* What the map knows about the picked place. */}
         <input type="hidden" name="countryCode" value={country} />
@@ -315,6 +389,69 @@ export function TechnicianForm() {
             ))}
           </select>
         </div>
+
+        <fieldset className="rounded-xl border border-stone-200 bg-stone-50/60 p-4">
+          <legend className="px-1 text-sm font-medium text-stone-700">
+            {t("additionalTitle")} <span className="font-normal text-stone-400">({t("optional")})</span>
+          </legend>
+          <div className="space-y-4">
+            <Field
+              name="linkedin"
+              // Not type="url": that refuses "linkedin.com/in/…" without https://.
+              type="text"
+              label={t("linkedin")}
+              placeholder={t("linkedinPlaceholder")}
+              autoComplete="url"
+              defaultValue={v.linkedin}
+              error={fe.linkedin}
+            />
+            <div>
+              <p className={labelCls}>{t("certifications")}</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {CERTIFICATIONS.map((c) => (
+                  <label
+                    key={c}
+                    className={cn(
+                      "group flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors",
+                      "border-stone-200 bg-white text-stone-700 hover:border-stone-300",
+                      "has-[:checked]:border-stone-900 has-[:checked]:bg-stone-900 has-[:checked]:text-white",
+                      "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      name="certifications"
+                      value={c}
+                      defaultChecked={state.certifications?.includes(c)}
+                      className="sr-only"
+                    />
+                    <span
+                      aria-hidden
+                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-stone-300 group-has-[:checked]:border-white group-has-[:checked]:bg-white group-has-[:checked]:text-stone-900"
+                    >
+                      <Check className="hidden h-3 w-3 group-has-[:checked]:block" strokeWidth={3} />
+                    </span>
+                    {t(`certs.${c}`)}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <FileField name="resume" label={t("resume")} error={fe.resume} />
+            <FileField
+              name="documents"
+              label={t("documents")}
+              hint={t("documentsHint", { max: MAX_DOCUMENTS })}
+              multiple
+              error={fe.documents}
+            />
+            <p className="text-xs text-stone-400">{t("filesHint")}</p>
+            {fileError && (
+              <p role="alert" className="text-xs text-red-600">
+                {fileError}
+              </p>
+            )}
+          </div>
+        </fieldset>
 
         <div className="pt-2">
           <Submit />

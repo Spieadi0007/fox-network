@@ -189,8 +189,18 @@ export type TechnicianRecord = {
   workTypes: string[];
   /** What "Other equipment" is, in their words. */
   workOther: string | null;
+  linkedin: string | null;
+  certifications: string[];
   experience: string | null;
   locale: string;
+};
+
+/** An optional file from the sign-up form: a résumé or another document. */
+export type TechnicianFile = {
+  kind: "resume" | "document";
+  filename: string;
+  contentType: string;
+  bytes: Uint8Array;
 };
 
 const WORK_LABEL: Record<string, string> = {
@@ -198,6 +208,15 @@ const WORK_LABEL: Record<string, string> = {
   atms: "ATMs",
   ev_chargers: "EV chargers",
   other: "Other equipment",
+};
+
+const CERTIFICATION_LABEL: Record<string, string> = {
+  electrical: "Electrical clearance",
+  irve: "IRVE",
+  height: "Working at height",
+  caces: "CACES",
+  first_aid: "First aid (SST)",
+  other: "Other",
 };
 
 const EXPERIENCE_LABEL: Record<string, string> = {
@@ -208,7 +227,10 @@ const EXPERIENCE_LABEL: Record<string, string> = {
 };
 
 /** True once the technician is in Airtable; failures are logged, never thrown. */
-export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boolean> {
+export async function sendTechnicianToAirtable(
+  t: TechnicianRecord,
+  files: TechnicianFile[] = [],
+): Promise<boolean> {
   const cfg = config();
   if (!cfg) {
     console.error("Airtable is not configured; technician not sent.");
@@ -219,7 +241,7 @@ export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boo
       ? `https://www.openstreetmap.org/?mlat=${t.latitude}&mlon=${t.longitude}#map=15/${t.latitude}/${t.longitude}`
       : undefined;
   try {
-    await airtable(cfg, cfg.technicians, {
+    const { records } = await airtable(cfg, cfg.technicians, {
       method: "POST",
       body: {
         records: [
@@ -237,6 +259,8 @@ export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boo
               Map: map,
               "Works on": t.workTypes.map((w) => WORK_LABEL[w] ?? w),
               "Other equipment": t.workOther ?? undefined,
+              LinkedIn: t.linkedin ?? undefined,
+              Certifications: t.certifications.map((c) => CERTIFICATION_LABEL[c] ?? c),
               Experience: t.experience ? EXPERIENCE_LABEL[t.experience] : undefined,
               Status: "New",
               Language: t.locale,
@@ -247,9 +271,33 @@ export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boo
         typecast: true,
       },
     });
+    const recordId = records[0]?.id;
+    // Attachments go up one by one onto the new record.
+    for (const file of recordId ? files : []) {
+      await uploadAttachment(cfg, recordId!, file.kind === "resume" ? "Resume" : "Documents", file).catch(
+        (err) => console.error("Airtable attachment failed:", file.filename, err),
+      );
+    }
     return true;
   } catch (err) {
     console.error("Airtable technician failed:", err);
     return false;
   }
+}
+
+/** Airtable's upload endpoint takes the file itself (base64, up to 5 MB). */
+async function uploadAttachment(cfg: Config, recordId: string, field: string, file: TechnicianFile) {
+  const res = await fetch(
+    `https://content.airtable.com/v0/${cfg.baseId}/${recordId}/${encodeURIComponent(field)}/uploadAttachment`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contentType: file.contentType,
+        filename: file.filename,
+        file: Buffer.from(file.bytes).toString("base64"),
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`Airtable ${res.status}: ${await res.text()}`);
 }
