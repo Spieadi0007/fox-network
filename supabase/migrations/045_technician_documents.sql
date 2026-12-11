@@ -1,5 +1,5 @@
 -- ============================================================
--- 045: Optional LinkedIn, certifications, résumé and documents
+-- 045: Optional LinkedIn, qualifications, résumé and documents
 --      on technician sign-up
 -- ============================================================
 -- "Additional info" on the website's technician form. Files land in a
@@ -10,7 +10,8 @@
 alter table public.technician_applications
   add column if not exists linkedin_url text
     check (linkedin_url is null or char_length(linkedin_url) <= 300),
-  add column if not exists certifications text[] not null default '{}',
+  -- Typed in by the technician, one entry each.
+  add column if not exists qualifications text[] not null default '{}',
   add column if not exists resume_path text,
   add column if not exists document_paths text[] not null default '{}';
 

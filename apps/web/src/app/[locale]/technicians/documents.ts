@@ -52,12 +52,9 @@ export function normalizeLinkedIn(raw: string): string | null {
   }
 }
 
-/** The certifications a technician can tick on the form. */
-export const CERTIFICATIONS = [
-  "electrical",
-  "irve",
-  "height",
-  "caces",
-  "first_aid",
-  "other",
-] as const;
+/** Qualifications are typed in freely, one entry each, up to this many. */
+export const MAX_QUALIFICATIONS = 10;
+export const MAX_QUALIFICATION_LENGTH = 80;
+
+/** Suggested as they type (keys into technicians.form.certs). */
+export const SUGGESTED_QUALIFICATIONS = ["electrical", "irve", "height", "caces", "first_aid"] as const;

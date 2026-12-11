@@ -554,9 +554,11 @@
         "irve": "IRVE (bornes de recharge)",
         "height": "Travail en hauteur",
         "caces": "CACES (nacelle, chariot)",
-        "first_aid": "Sauveteur secouriste du travail (SST)",
-        "other": "Autre"
-      }
+        "first_aid": "Sauveteur secouriste du travail (SST)"
+      },
+      "qualificationPlaceholder": "ex. Habilitation électrique B2V",
+      "qualificationAdd": "Ajouter",
+      "qualificationRemove": "Retirer {name}"
     }
   }
 }

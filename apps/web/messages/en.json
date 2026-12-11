@@ -554,9 +554,11 @@
         "irve": "IRVE (EV chargers)",
         "height": "Working at height",
         "caces": "CACES (lifts, forklifts)",
-        "first_aid": "First aid at work (SST)",
-        "other": "Other"
-      }
+        "first_aid": "First aid at work (SST)"
+      },
+      "qualificationPlaceholder": "e.g. Habilitation électrique B2V",
+      "qualificationAdd": "Add",
+      "qualificationRemove": "Remove {name}"
     }
   }
 }

@@ -13,7 +13,8 @@ import { site } from "@/lib/site";
 import { sendEmail } from "@/lib/email";
 import { buildTechnicianConfirmation } from "./confirmation-email";
 import {
-  CERTIFICATIONS,
+  MAX_QUALIFICATIONS,
+  MAX_QUALIFICATION_LENGTH,
   MAX_DOCUMENTS,
   MAX_TOTAL_BYTES,
   fileType,
@@ -27,7 +28,7 @@ export type TechnicianState = {
   fieldErrors?: Record<string, string>;
   /** What was typed, so a failed submit doesn't make someone retype it. */
   values?: Record<string, string>;
-  certifications?: string[];
+  qualifications?: string[];
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -76,10 +77,16 @@ export async function registerTechnician(
   if (!values.city) fieldErrors.city = t("errorCity");
 
   // Additional info, all optional.
-  const certifications = formData
-    .getAll("certifications")
-    .map(String)
-    .filter((c) => (CERTIFICATIONS as readonly string[]).includes(c));
+  // Typed freely; blanks and repeats dropped.
+  const qualifications = [
+    ...new Map(
+      formData
+        .getAll("qualifications")
+        .map((q) => String(q).trim().slice(0, MAX_QUALIFICATION_LENGTH))
+        .filter(Boolean)
+        .map((q) => [q.toLowerCase(), q] as const),
+    ).values(),
+  ].slice(0, MAX_QUALIFICATIONS);
   const linkedin = values.linkedin ? normalizeLinkedIn(values.linkedin) : null;
   if (values.linkedin && !linkedin) fieldErrors.linkedin = t("errorLinkedin");
 
@@ -98,7 +105,7 @@ export async function registerTechnician(
   }
 
   if (Object.keys(fieldErrors).length > 0) {
-    return { status: "error", fieldErrors, values, certifications };
+    return { status: "error", fieldErrors, values, qualifications };
   }
 
   // Read the files now: the copy to Airtable runs after the response.
@@ -127,7 +134,7 @@ export async function registerTechnician(
     latitude: num(values.lat),
     longitude: num(values.lon),
     linkedin,
-    certifications,
+    qualifications,
     experience: EXPERIENCE.has(values.experience) ? values.experience : null,
     locale,
   };
@@ -159,7 +166,7 @@ export async function registerTechnician(
     const { error } = await supabase.from("technician_applications").insert({
       id,
       linkedin_url: alert.linkedin,
-      certifications: alert.certifications,
+      qualifications: alert.qualifications,
       resume_path: resumePath,
       document_paths: documentPaths,
       first_name: alert.firstName,
@@ -182,7 +189,7 @@ export async function registerTechnician(
       status: "error",
       message: t("errorGeneric", { email: site.contactEmail }),
       values,
-      certifications,
+      qualifications,
     };
   }
 

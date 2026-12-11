@@ -3,15 +3,16 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertCircle, Check, CheckCircle2, Paperclip } from "lucide-react";
+import { AlertCircle, CheckCircle2, Paperclip } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
 import type { Place } from "@/app/api/places/route";
 import { registerTechnician, type TechnicianState } from "./actions";
 import { PlaceInput } from "./place-input";
+import { QualificationsInput } from "./qualifications-input";
 import {
   ACCEPT_ATTR,
-  CERTIFICATIONS,
+  SUGGESTED_QUALIFICATIONS,
   MAX_DOCUMENTS,
   MAX_TOTAL_BYTES,
   fileType,
@@ -331,37 +332,16 @@ export function TechnicianForm() {
               defaultValue={v.linkedin}
               error={fe.linkedin}
             />
-            <div>
-              <p className={labelCls}>{t("certifications")}</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {CERTIFICATIONS.map((c) => (
-                  <label
-                    key={c}
-                    className={cn(
-                      "group flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors",
-                      "border-stone-200 bg-white text-stone-700 hover:border-stone-300",
-                      "has-[:checked]:border-stone-900 has-[:checked]:bg-stone-900 has-[:checked]:text-white",
-                      "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand",
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      name="certifications"
-                      value={c}
-                      defaultChecked={state.certifications?.includes(c)}
-                      className="sr-only"
-                    />
-                    <span
-                      aria-hidden
-                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-stone-300 group-has-[:checked]:border-white group-has-[:checked]:bg-white group-has-[:checked]:text-stone-900"
-                    >
-                      <Check className="hidden h-3 w-3 group-has-[:checked]:block" strokeWidth={3} />
-                    </span>
-                    {t(`certs.${c}`)}
-                  </label>
-                ))}
-              </div>
-            </div>
+            <QualificationsInput
+              label={t("certifications")}
+              placeholder={t("qualificationPlaceholder")}
+              addLabel={t("qualificationAdd")}
+              removeLabel={(name) => t("qualificationRemove", { name })}
+              suggestions={SUGGESTED_QUALIFICATIONS.map((c) => t(`certs.${c}`))}
+              initial={state.qualifications}
+              inputClassName={inputCls}
+              labelClassName={labelCls}
+            />
             <FileField name="resume" label={t("resume")} error={fe.resume} />
             <FileField
               name="documents"
