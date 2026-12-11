@@ -36,7 +36,7 @@ export type ContactRecord = {
   locale: string;
 };
 
-type Fields = Record<string, string | string[] | undefined>;
+type Fields = Record<string, string | string[] | { url: string; filename: string }[] | undefined>;
 
 function config() {
   const token = process.env.AIRTABLE_TOKEN;
@@ -186,16 +186,17 @@ export type TechnicianRecord = {
   countryCode: string | null;
   latitude: number | null;
   longitude: number | null;
-  workTypes: string[];
+  linkedin: string | null;
+  qualifications: string[];
   experience: string | null;
   locale: string;
 };
 
-const WORK_LABEL: Record<string, string> = {
-  lockers: "Parcel lockers",
-  atms: "ATMs",
-  ev_chargers: "EV chargers",
-  other: "Other equipment",
+/** A file from the sign-up form, as a link Airtable copies it from. */
+export type TechnicianAttachment = {
+  kind: "resume" | "document";
+  url: string;
+  filename: string;
 };
 
 const EXPERIENCE_LABEL: Record<string, string> = {
@@ -206,7 +207,10 @@ const EXPERIENCE_LABEL: Record<string, string> = {
 };
 
 /** True once the technician is in Airtable; failures are logged, never thrown. */
-export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boolean> {
+export async function sendTechnicianToAirtable(
+  t: TechnicianRecord,
+  files: TechnicianAttachment[] = [],
+): Promise<boolean> {
   const cfg = config();
   if (!cfg) {
     console.error("Airtable is not configured; technician not sent.");
@@ -233,8 +237,14 @@ export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boo
               Postcode: t.postcode ?? undefined,
               Country: t.countryCode ?? undefined,
               Map: map,
-              "Works on": t.workTypes.map((w) => WORK_LABEL[w] ?? w),
+              LinkedIn: t.linkedin ?? undefined,
+              Qualifications: t.qualifications.length
+                ? t.qualifications.map((q, i) => `${i + 1}. ${q}`).join("\n")
+                : undefined,
               Experience: t.experience ? EXPERIENCE_LABEL[t.experience] : undefined,
+              // Airtable copies each file from its link into the record.
+              Resume: attach(files, "resume"),
+              Documents: attach(files, "document"),
               Status: "New",
               Language: t.locale,
               "Submitted at": new Date().toISOString(),
@@ -249,4 +259,9 @@ export async function sendTechnicianToAirtable(t: TechnicianRecord): Promise<boo
     console.error("Airtable technician failed:", err);
     return false;
   }
+}
+
+function attach(files: TechnicianAttachment[], kind: TechnicianAttachment["kind"]) {
+  const these = files.filter((f) => f.kind === kind).map(({ url, filename }) => ({ url, filename }));
+  return these.length ? these : undefined;
 }

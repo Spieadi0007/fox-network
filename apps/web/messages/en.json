@@ -518,13 +518,6 @@
       "addressPlaceholder": "Street and number in {city}",
       "addressPlaceholderNoCity": "Pick a city first, or type your street",
       "noResults": "Nothing found. Keep typing, or leave it as you wrote it.",
-      "workTypes": "What do you work on?",
-      "work": {
-        "lockers": "Parcel lockers",
-        "atms": "ATMs",
-        "ev_chargers": "EV chargers",
-        "other": "Other equipment"
-      },
       "experience": "Years of experience",
       "experiencePlaceholder": "Select",
       "years": {
@@ -540,11 +533,33 @@
       "errorEmail": "Enter a valid email address.",
       "errorPhone": "Enter a valid phone number.",
       "errorCity": "Tell us your city.",
-      "errorWorkTypes": "Pick at least one.",
       "errorGeneric": "We couldn't save your details. Please try again, or write to {email}.",
       "successTitle": "You're registered",
       "successBody": "Thanks! We'll be in touch when there's work near you.",
-      "successBack": "Back to FoxNetwork"
+      "successBack": "Back to FoxNetwork",
+      "additionalTitle": "Additional info",
+      "linkedin": "LinkedIn profile",
+      "linkedinPlaceholder": "linkedin.com/in/your-name",
+      "resume": "Résumé / CV",
+      "documents": "Diplomas, clearances and certifications",
+      "documentsHint": "Up to {max} files.",
+      "filesHint": "PDF, Word or a photo.",
+      "errorLinkedin": "That doesn't look like a LinkedIn link.",
+      "errorFileType": "Use a PDF, a Word document or a photo.",
+      "errorTooManyFiles": "Up to {max} documents.",
+      "certifications": "Qualifications and clearances",
+      "certs": {
+        "electrical": "Electrical clearance (habilitation électrique)",
+        "irve": "IRVE (EV chargers)",
+        "height": "Working at height",
+        "caces": "CACES (lifts, forklifts)",
+        "first_aid": "First aid at work (SST)"
+      },
+      "qualificationPlaceholder": "e.g. Habilitation électrique B2V",
+      "qualificationAdd": "Add",
+      "qualificationRemove": "Remove {name}",
+      "errorUpload": "A file couldn't be uploaded. Try again, or remove it and send without it.",
+      "uploading": "Uploading files…"
     }
   }
 }
