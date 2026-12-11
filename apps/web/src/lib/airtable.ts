@@ -36,7 +36,7 @@ export type ContactRecord = {
   locale: string;
 };
 
-type Fields = Record<string, string | string[] | undefined>;
+type Fields = Record<string, string | string[] | { url: string; filename: string }[] | undefined>;
 
 function config() {
   const token = process.env.AIRTABLE_TOKEN;
@@ -192,12 +192,11 @@ export type TechnicianRecord = {
   locale: string;
 };
 
-/** An optional file from the sign-up form: a résumé or another document. */
-export type TechnicianFile = {
+/** A file from the sign-up form, as a link Airtable copies it from. */
+export type TechnicianAttachment = {
   kind: "resume" | "document";
+  url: string;
   filename: string;
-  contentType: string;
-  bytes: Uint8Array;
 };
 
 const EXPERIENCE_LABEL: Record<string, string> = {
@@ -210,7 +209,7 @@ const EXPERIENCE_LABEL: Record<string, string> = {
 /** True once the technician is in Airtable; failures are logged, never thrown. */
 export async function sendTechnicianToAirtable(
   t: TechnicianRecord,
-  files: TechnicianFile[] = [],
+  files: TechnicianAttachment[] = [],
 ): Promise<boolean> {
   const cfg = config();
   if (!cfg) {
@@ -222,7 +221,7 @@ export async function sendTechnicianToAirtable(
       ? `https://www.openstreetmap.org/?mlat=${t.latitude}&mlon=${t.longitude}#map=15/${t.latitude}/${t.longitude}`
       : undefined;
   try {
-    const { records } = await airtable(cfg, cfg.technicians, {
+    await airtable(cfg, cfg.technicians, {
       method: "POST",
       body: {
         records: [
@@ -243,6 +242,9 @@ export async function sendTechnicianToAirtable(
                 ? t.qualifications.map((q, i) => `${i + 1}. ${q}`).join("\n")
                 : undefined,
               Experience: t.experience ? EXPERIENCE_LABEL[t.experience] : undefined,
+              // Airtable copies each file from its link into the record.
+              Resume: attach(files, "resume"),
+              Documents: attach(files, "document"),
               Status: "New",
               Language: t.locale,
               "Submitted at": new Date().toISOString(),
@@ -252,13 +254,6 @@ export async function sendTechnicianToAirtable(
         typecast: true,
       },
     });
-    const recordId = records[0]?.id;
-    // Attachments go up one by one onto the new record.
-    for (const file of recordId ? files : []) {
-      await uploadAttachment(cfg, recordId!, file.kind === "resume" ? "Resume" : "Documents", file).catch(
-        (err) => console.error("Airtable attachment failed:", file.filename, err),
-      );
-    }
     return true;
   } catch (err) {
     console.error("Airtable technician failed:", err);
@@ -266,19 +261,7 @@ export async function sendTechnicianToAirtable(
   }
 }
 
-/** Airtable's upload endpoint takes the file itself (base64, up to 5 MB). */
-async function uploadAttachment(cfg: Config, recordId: string, field: string, file: TechnicianFile) {
-  const res = await fetch(
-    `https://content.airtable.com/v0/${cfg.baseId}/${recordId}/${encodeURIComponent(field)}/uploadAttachment`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contentType: file.contentType,
-        filename: file.filename,
-        file: Buffer.from(file.bytes).toString("base64"),
-      }),
-    },
-  );
-  if (!res.ok) throw new Error(`Airtable ${res.status}: ${await res.text()}`);
+function attach(files: TechnicianAttachment[], kind: TechnicianAttachment["kind"]) {
+  const these = files.filter((f) => f.kind === kind).map(({ url, filename }) => ({ url, filename }));
+  return these.length ? these : undefined;
 }

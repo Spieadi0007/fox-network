@@ -1,11 +1,13 @@
 /**
- * Limits for the optional files on the technician form, shared by the form
- * (to stop a submit early) and the server action (to enforce them).
+ * The optional files on the technician form, shared by the form (which
+ * uploads them straight to storage) and the server action (which checks
+ * the paths it is given).
  *
- * Files travel inside the form submission, and Vercel refuses a request over
- * 4.5 MB, so all files together stay under 4 MB.
+ * Files go from the browser to Supabase Storage directly, not through the
+ * website, so there's no request-size cap on them: only the bucket's own
+ * per-file limit (migration 045).
  */
-export const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
+export const BUCKET = "technician-documents";
 export const MAX_DOCUMENTS = 3;
 export const ACCEPTED_TYPES = [
   "application/pdf",
@@ -58,3 +60,12 @@ export const MAX_QUALIFICATION_LENGTH = 80;
 
 /** Suggested as they type (keys into technicians.form.certs). */
 export const SUGGESTED_QUALIFICATIONS = ["electrical", "irve", "height", "caces", "first_aid"] as const;
+
+/** Where an application's files live: applications/<id>/... */
+export const applicationFolder = (id: string) => `applications/${id}/`;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isApplicationId = (id: string) => UUID.test(id);
+
+/** A file name safe for a storage path. */
+export const safeFileName = (name: string) => name.slice(-120).replace(/[^\w.-]+/g, "_");

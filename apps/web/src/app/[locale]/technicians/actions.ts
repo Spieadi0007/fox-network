@@ -2,10 +2,10 @@
 
 import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
-import { createAnonClient } from "@/lib/supabase";
+import { createAnonClient, createServiceClient } from "@/lib/supabase";
 import {
   sendTechnicianToAirtable,
-  type TechnicianFile,
+  type TechnicianAttachment,
   type TechnicianRecord,
 } from "@/lib/airtable";
 import { routing, type Locale } from "@/i18n/routing";
@@ -15,9 +15,10 @@ import { buildTechnicianConfirmation } from "./confirmation-email";
 import {
   MAX_QUALIFICATIONS,
   MAX_QUALIFICATION_LENGTH,
+  BUCKET,
   MAX_DOCUMENTS,
-  MAX_TOTAL_BYTES,
-  fileType,
+  applicationFolder,
+  isApplicationId,
   normalizeLinkedIn,
 } from "./documents";
 
@@ -90,36 +91,21 @@ export async function registerTechnician(
   const linkedin = values.linkedin ? normalizeLinkedIn(values.linkedin) : null;
   if (values.linkedin && !linkedin) fieldErrors.linkedin = t("errorLinkedin");
 
-  const picked = (key: string) =>
-    formData.getAll(key).filter((f): f is File => f instanceof File && f.size > 0);
-  const resume = picked("resume").slice(0, 1);
-  const documents = picked("documents");
-  if (documents.length > MAX_DOCUMENTS) {
-    fieldErrors.documents = t("errorTooManyFiles", { max: MAX_DOCUMENTS });
-  }
-  for (const [key, files] of [["resume", resume], ["documents", documents]] as const) {
-    if (files.some((f) => !fileType(f))) fieldErrors[key] = t("errorFileType");
-  }
-  if ([...resume, ...documents].reduce((n, f) => n + f.size, 0) > MAX_TOTAL_BYTES) {
-    fieldErrors.documents = t("errorFilesTooBig");
-  }
+  // The browser has already put any files in storage, under this id's folder;
+  // here we only take paths that belong to it.
+  const submittedId = raw("applicationId");
+  const id = isApplicationId(submittedId) ? submittedId : crypto.randomUUID();
+  const ours = (key: string) =>
+    formData
+      .getAll(key)
+      .map(String)
+      .filter((p) => p.startsWith(applicationFolder(id)) && !p.includes(".."));
+  const resumePath = ours("resumePath")[0] ?? null;
+  const documentPaths = ours("documentPaths").slice(0, MAX_DOCUMENTS);
 
   if (Object.keys(fieldErrors).length > 0) {
     return { status: "error", fieldErrors, values, qualifications };
   }
-
-  // Read the files now: the copy to Airtable runs after the response.
-  const files: TechnicianFile[] = await Promise.all(
-    [
-      ...resume.map((f) => ({ f, kind: "resume" as const })),
-      ...documents.map((f) => ({ f, kind: "document" as const })),
-    ].map(async ({ f, kind }) => ({
-      kind,
-      filename: f.name.slice(-120),
-      contentType: fileType(f)!,
-      bytes: new Uint8Array(await f.arrayBuffer()),
-    })),
-  );
 
   const num = (v: string) => (v && Number.isFinite(Number(v)) ? Number(v) : null);
   const alert: TechnicianRecord = {
@@ -139,28 +125,7 @@ export async function registerTechnician(
     locale,
   };
 
-  // Our own id, so the files can sit in the application's folder before the
-  // row exists (the website may add rows, not read them back).
-  const id = crypto.randomUUID();
   const supabase = createAnonClient();
-
-  // Files are a bonus: one that fails to store is logged, not a failed sign-up.
-  const stored = await Promise.all(
-    files.map(async (file, i) => {
-      const safe = file.filename.replace(/[^\w.-]+/g, "_");
-      const path = `applications/${id}/${file.kind}-${i + 1}-${safe}`;
-      const { error } = await supabase.storage
-        .from("technician-documents")
-        .upload(path, file.bytes, { contentType: file.contentType, upsert: false });
-      if (error) {
-        console.error("technician document not stored", path, error.message);
-        return null;
-      }
-      return { kind: file.kind, path };
-    }),
-  );
-  const resumePath = stored.find((s) => s?.kind === "resume")?.path ?? null;
-  const documentPaths = stored.flatMap((s) => (s?.kind === "document" ? [s.path] : []));
 
   try {
     const { error } = await supabase.from("technician_applications").insert({
@@ -197,7 +162,7 @@ export async function registerTechnician(
   // to Slack) and the "thanks, we'll call you" email to the technician.
   after(async () => {
     await Promise.all([
-      sendTechnicianToAirtable(alert, files),
+      fileLinks(resumePath, documentPaths).then((files) => sendTechnicianToAirtable(alert, files)),
       sendEmail(
         buildTechnicianConfirmation({ to: alert.email, firstName: alert.firstName, locale }),
       ).then((r) => {
@@ -207,4 +172,38 @@ export async function registerTechnician(
   });
 
   return { status: "success" };
+}
+
+/**
+ * Links Airtable can copy the files from. The bucket is private, so these
+ * are signed for a day with the service role; without it, the files stay in
+ * Supabase only and the team opens them from there.
+ */
+async function fileLinks(
+  resumePath: string | null,
+  documentPaths: string[],
+): Promise<TechnicianAttachment[]> {
+  const all = [
+    ...(resumePath ? [{ kind: "resume" as const, path: resumePath }] : []),
+    ...documentPaths.map((path) => ({ kind: "document" as const, path })),
+  ];
+  if (all.length === 0) return [];
+  const admin = createServiceClient();
+  if (!admin) {
+    console.error("SUPABASE_SERVICE_ROLE_KEY is not set; files not attached in Airtable.");
+    return [];
+  }
+  const { data, error } = await admin.storage
+    .from(BUCKET)
+    .createSignedUrls(all.map((f) => f.path), 60 * 60 * 24);
+  if (error || !data) {
+    console.error("could not sign technician file links", error?.message);
+    return [];
+  }
+  return all.flatMap((f, i) => {
+    const url = data[i]?.signedUrl;
+    // Strip "<kind>-<n>-" back off: Airtable shows the name.
+    const filename = f.path.split("/").pop()!.replace(/^(resume|document)-\d+-/, "");
+    return url ? [{ kind: f.kind, url, filename }] : [];
+  });
 }

@@ -1,21 +1,23 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
-import { useFormStatus } from "react-dom";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertCircle, CheckCircle2, Paperclip } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
+import { createAnonClient } from "@/lib/supabase";
 import type { Place } from "@/app/api/places/route";
 import { registerTechnician, type TechnicianState } from "./actions";
 import { PlaceInput } from "./place-input";
 import { QualificationsInput } from "./qualifications-input";
 import {
   ACCEPT_ATTR,
+  BUCKET,
   SUGGESTED_QUALIFICATIONS,
   MAX_DOCUMENTS,
-  MAX_TOTAL_BYTES,
+  applicationFolder,
   fileType,
+  safeFileName,
 } from "./documents";
 
 const EXPERIENCE = ["under_2", "2_5", "5_10", "10_plus"] as const;
@@ -25,16 +27,15 @@ const inputCls =
   "mt-1.5 block w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 transition-colors focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand";
 const errorInputCls = "border-red-300 focus:border-red-400 focus:ring-red-400";
 
-function Submit() {
+function Submit({ pending, label }: { pending: boolean; label?: string }) {
   const t = useTranslations("technicians.form");
-  const { pending } = useFormStatus();
   return (
     <button
       type="submit"
       disabled={pending}
       className="w-full rounded-full bg-stone-900 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-60"
     >
-      {pending ? t("submitting") : t("submit")}
+      {pending ? (label ?? t("submitting")) : t("submit")}
     </button>
   );
 }
@@ -129,18 +130,23 @@ function FileField({
 export function TechnicianForm() {
   const t = useTranslations("technicians.form");
   const locale = useLocale();
-  const [state, formAction] = useActionState<TechnicianState, FormData>(registerTechnician, {
-    status: "idle",
-  });
+  const [state, formAction, sending] = useActionState<TechnicianState, FormData>(
+    registerTechnician,
+    { status: "idle" },
+  );
 
   const v = state.values ?? {};
   // The picked city and address, with the details the map gave us. Kept in
   // state so they survive a failed submit along with everything else.
   const [city, setCity] = useState<Place | null>(null);
   const [address, setAddress] = useState<Place | null>(null);
-  // Checked here before sending, so a too-big file doesn't cost a round trip
-  // (and the files with it: a browser can't refill a file input).
+  // Files go from here straight to storage, before the form is sent, so
+  // their size never hits the website's request limit.
   const [fileError, setFileError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  // One folder per application, kept across retries so a second try finds
+  // the files the first one already uploaded.
+  const applicationId = useRef<string | null>(null);
 
   // The thanks card is much shorter than the form it replaces, so on a long
   // page it can end up above the fold or under the header. Bring it to view.
@@ -199,23 +205,54 @@ export function TechnicianForm() {
       )}
 
       <form
-        action={formAction}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
+          e.preventDefault();
           const data = new FormData(e.currentTarget);
-          const files = ["resume", "documents"].flatMap((k) =>
-            data.getAll(k).filter((f): f is File => f instanceof File && f.size > 0),
-          );
-          const docs = data.getAll("documents").filter((f) => f instanceof File && f.size > 0);
+          const pick = (k: string) =>
+            data.getAll(k).filter((f): f is File => f instanceof File && f.size > 0);
+          const resume = pick("resume").slice(0, 1);
+          const docs = pick("documents");
+          data.delete("resume");
+          data.delete("documents");
+
           const problem =
             docs.length > MAX_DOCUMENTS
               ? t("errorTooManyFiles", { max: MAX_DOCUMENTS })
-              : files.some((f) => !fileType(f))
+              : [...resume, ...docs].some((f) => !fileType(f))
                 ? t("errorFileType")
-                : files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL_BYTES
-                  ? t("errorFilesTooBig")
-                  : null;
+                : null;
           setFileError(problem);
-          if (problem) e.preventDefault();
+          if (problem) return;
+
+          if (resume.length || docs.length) {
+            setUploading(true);
+            const id = (applicationId.current ??= crypto.randomUUID());
+            data.set("applicationId", id);
+            const storage = createAnonClient().storage.from(BUCKET);
+            const files = [
+              ...resume.map((f) => ({ f, kind: "resume", field: "resumePath" })),
+              ...docs.map((f) => ({ f, kind: "document", field: "documentPaths" })),
+            ];
+            const results = await Promise.all(
+              files.map(async ({ f, kind, field }, i) => {
+                const path = `${applicationFolder(id)}${kind}-${i + 1}-${safeFileName(f.name)}`;
+                const { error } = await storage.upload(path, f, {
+                  contentType: fileType(f)!,
+                  upsert: false,
+                });
+                // Already there from an earlier try: that's fine.
+                const ok = !error || /exists|duplicate/i.test(error.message);
+                if (ok) data.append(field, path);
+                return ok;
+              }),
+            );
+            setUploading(false);
+            if (results.includes(false)) {
+              setFileError(t("errorUpload"));
+              return;
+            }
+          }
+          startTransition(() => formAction(data));
         }}
         className="mt-6 space-y-4"
       >
@@ -360,7 +397,7 @@ export function TechnicianForm() {
         </fieldset>
 
         <div className="pt-2">
-          <Submit />
+          <Submit pending={uploading || sending} label={uploading ? t("uploading") : undefined} />
           <p className="mt-3 text-center text-xs leading-relaxed text-stone-400">
             {t.rich("consent", {
               privacy: (chunks) => (

@@ -543,10 +543,9 @@
       "resume": "Résumé / CV",
       "documents": "Diplomas, clearances and certifications",
       "documentsHint": "Up to {max} files.",
-      "filesHint": "PDF, Word or a photo. 4 MB in total.",
+      "filesHint": "PDF, Word or a photo.",
       "errorLinkedin": "That doesn't look like a LinkedIn link.",
       "errorFileType": "Use a PDF, a Word document or a photo.",
-      "errorFilesTooBig": "Your files are over 4 MB in total. Try fewer or smaller files.",
       "errorTooManyFiles": "Up to {max} documents.",
       "certifications": "Qualifications and clearances",
       "certs": {
@@ -558,7 +557,9 @@
       },
       "qualificationPlaceholder": "e.g. Habilitation électrique B2V",
       "qualificationAdd": "Add",
-      "qualificationRemove": "Remove {name}"
+      "qualificationRemove": "Remove {name}",
+      "errorUpload": "A file couldn't be uploaded. Try again, or remove it and send without it.",
+      "uploading": "Uploading files…"
     }
   }
 }

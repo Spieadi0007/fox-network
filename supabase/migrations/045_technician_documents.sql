@@ -15,10 +15,11 @@ alter table public.technician_applications
   add column if not exists resume_path text,
   add column if not exists document_paths text[] not null default '{}';
 
--- 5 MB a file; PDFs, Word documents and photos of documents.
+-- Up to 50 MB a file; PDFs, Word documents and photos of documents.
+-- The browser uploads here directly, so no website request limit applies.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
-  'technician-documents', 'technician-documents', false, 5242880,
+  'technician-documents', 'technician-documents', false, 52428800,
   array[
     'application/pdf',
     'application/msword',

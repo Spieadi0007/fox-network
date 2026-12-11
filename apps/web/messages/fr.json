@@ -543,10 +543,9 @@
       "resume": "CV",
       "documents": "Diplômes, habilitations et certifications",
       "documentsHint": "Jusqu'à {max} fichiers.",
-      "filesHint": "PDF, Word ou photo. 4 Mo au total.",
+      "filesHint": "PDF, Word ou photo.",
       "errorLinkedin": "Ce lien ne ressemble pas à un profil LinkedIn.",
       "errorFileType": "Utilisez un PDF, un document Word ou une photo.",
-      "errorFilesTooBig": "Vos fichiers dépassent 4 Mo au total. Essayez avec moins de fichiers ou des fichiers plus légers.",
       "errorTooManyFiles": "Jusqu'à {max} documents.",
       "certifications": "Qualifications et habilitations",
       "certs": {
@@ -558,7 +557,9 @@
       },
       "qualificationPlaceholder": "ex. Habilitation électrique B2V",
       "qualificationAdd": "Ajouter",
-      "qualificationRemove": "Retirer {name}"
+      "qualificationRemove": "Retirer {name}",
+      "errorUpload": "Un fichier n'a pas pu être envoyé. Réessayez, ou retirez-le pour envoyer sans.",
+      "uploading": "Envoi des fichiers…"
     }
   }
 }
