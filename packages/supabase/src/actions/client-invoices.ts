@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createServerClient } from "../client/server";
+import { loadInvoiceDoc, type InvoiceDoc } from "../invoicing";
 
 const BUCKET = "invoices";
 
@@ -16,6 +17,8 @@ export type ClientInvoice = {
   paid_on: string | null;
   notes: string | null;
   has_pdf: boolean;
+  /** Has its own page with lines and VAT. */
+  from_jobs: boolean;
   /** Derived, not stored: due date passed and still unpaid. */
   is_overdue: boolean;
 };
@@ -54,10 +57,10 @@ export async function getClientInvoices(): Promise<{
 
   const { data } = await db
     .from("invoices")
-    .select(
-      "id, reference, status, amount_cents, currency, issued_on, due_on, paid_on, notes, pdf_path"
-    )
+    .select("*")
     .eq("organization_id", orgId)
+    // RLS hides drafts from clients already; staff looking in are not clients.
+    .neq("status", "draft")
     .order("issued_on", { ascending: false });
 
   // Compared as dates, not timestamps: an invoice due today is not late.
@@ -75,6 +78,7 @@ export async function getClientInvoices(): Promise<{
     paid_on: row.paid_on,
     notes: row.notes,
     has_pdf: !!row.pdf_path,
+    from_jobs: !!row.from_jobs,
     is_overdue:
       row.status === "sent" && !!row.due_on && row.due_on < today,
   }));
@@ -131,4 +135,11 @@ export async function downloadInvoice(
   }
 
   return { url: signed.signedUrl };
+}
+
+/** One of the client's own invoices, line by line. */
+export async function getClientInvoiceDoc(id: string): Promise<InvoiceDoc | null> {
+  const { db, orgId } = await requireOrg();
+  const doc = await loadInvoiceDoc(db, id);
+  return doc && doc.organization_id === orgId && doc.status !== "draft" ? doc : null;
 }

@@ -38,9 +38,11 @@
     "./actions/dispatch": "./src/actions/dispatch.ts",
     "./dispatch": "./src/dispatch.ts",
     "./actions/pricing": "./src/actions/pricing.ts",
-    "./pricing": "./src/pricing.ts"
+    "./pricing": "./src/pricing.ts",
+    "./invoicing": "./src/invoicing.ts"
   },
   "dependencies": {
+    "@fox/shared": "workspace:*",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.4"
   },
