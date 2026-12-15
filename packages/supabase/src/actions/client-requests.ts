@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createServerClient } from "../client/server";
+import { autoDispatch } from "../dispatch";
 import type { ActionType, Priority } from "../types";
 
 /**
@@ -130,7 +131,7 @@ export async function approveRequest(formData: FormData) {
     .single();
 
   // 3) Action (the dispatchable job)
-  const { error: jobError } = await db.from("actions").insert({
+  const { data: job, error: jobError } = await db.from("actions").insert({
     name: req.name,
     description: req.description,
     project_id: project?.id,
@@ -146,11 +147,20 @@ export async function approveRequest(formData: FormData) {
     client_request_id: requestId,
     organization_id: orgId,
     created_by: userId,
-  });
+  }).select("id").single();
   if (jobError) {
     // Most likely approved twice: the link to the request is unique.
     console.error("approveRequest: job insert failed", jobError.message);
     redirect("/dashboard/requests?done=Could+not+approve+this+request%2C+it+may+already+have+a+job");
+  }
+
+  // Offer it straight away if the org has auto-dispatch on.
+  if (job?.id) {
+    try {
+      await autoDispatch(db, orgId, job.id);
+    } catch (e) {
+      console.error("approveRequest: auto-dispatch failed", e);
+    }
   }
 
   // 4) Mark the client's request approved (fox_staff update bypass)

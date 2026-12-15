@@ -4,10 +4,10 @@ import "leaflet/dist/leaflet.css";
 import "./map.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { divIcon, type LatLngBoundsExpression, type Marker as LMarker } from "leaflet";
-import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
 import { locateMissingSites } from "@fox/supabase/actions/geocode";
 import { STAGE_COLOR, SITE_COLOR, STAGE_RANK } from "@/lib/maps";
-import type { LiveJob, LiveSite } from "./types";
+import type { LiveJob, LiveSite, LiveTech } from "./types";
 
 export type MapStyle = "dark" | "light" | "streets";
 
@@ -72,6 +72,7 @@ function Controller({
 export default function MapCanvas({
   sites,
   jobs,
+  techs = [],
   style,
   fitTick,
   focus,
@@ -79,6 +80,7 @@ export default function MapCanvas({
 }: {
   sites: LiveSite[];
   jobs: LiveJob[];
+  techs?: LiveTech[];
   style: MapStyle;
   fitTick: number;
   focus: { id: string; tick: number } | null;
@@ -157,6 +159,47 @@ export default function MapCanvas({
         <TileLayer key={style} url={tiles.url} attribution={tiles.attribution} maxZoom={17} />
         {tiles.ref && <TileLayer key={`${style}-ref`} url={tiles.ref} maxZoom={17} />}
         <Controller placed={placed} fitTick={fitTick} focus={focus} markers={markers} />
+        {techs.map((t) => {
+          if (t.lat == null || t.lng == null) return null;
+          const site = t.job?.siteId ? placed.find((p) => p.id === t.job!.siteId) : null;
+          const color = t.job ? "#3b82f6" : "#10b981";
+          const initials = t.name
+            .split(/\s+/)
+            .map((w) => w[0] ?? "")
+            .join("")
+            .slice(0, 2)
+            .toUpperCase()
+            .replace(/[<>&"]/g, "");
+          const icon = divIcon({
+            className: "",
+            html: `<div class="fox-tech${t.live ? " live" : ""}" style="background:${color}">${initials}</div>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13],
+            popupAnchor: [0, -14],
+          });
+          return (
+            <span key={`tech-${t.id}`}>
+              {site && t.job?.moving && (
+                <Polyline
+                  positions={[
+                    [t.lat, t.lng],
+                    [site.lat, site.lng],
+                  ]}
+                  pathOptions={{ color, weight: 2.5, dashArray: "6 6", opacity: 0.85 }}
+                />
+              )}
+              <Marker position={[t.lat, t.lng]} icon={icon} zIndexOffset={2000}>
+                <Popup>
+                  <div className="text-[14px] font-semibold">{t.name}</div>
+                  <div className="mt-0.5 text-[12px] opacity-60">
+                    {t.job ? `${t.job.stageLabel} · ${t.job.title}` : "Available"}
+                    {t.live ? " · live position" : " · at base"}
+                  </div>
+                </Popup>
+              </Marker>
+            </span>
+          );
+        })}
         {placed.map((s) => {
           const here = jobsAt.get(s.id) ?? [];
           const top = here[0];

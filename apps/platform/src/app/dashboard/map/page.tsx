@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { JOB_STAGE_LABEL, SLA_TIER_LABEL, jobStage, slaDeadline, slaState } from "@fox/shared";
 import { getAuthUser } from "@/lib/auth";
+import { techPosition } from "@fox/supabase/dispatch";
 import { LiveMap, type LiveJob, type LiveSite, type LiveTech } from "@/components/map";
 import { STAGE_RANK } from "@/lib/maps";
 
@@ -52,7 +53,7 @@ export default async function LiveMapPage() {
   const [{ data: jobsRaw }, { data: locsRaw }, { data: people }, { data: doneRaw }] = await Promise.all([
     db.from("actions").select(jobCols).eq("organization_id", orgId).in("status", OPEN),
     db.from("locations").select(LOC_COLS).eq("organization_id", orgId),
-    db.from("profiles").select("id, name, email, role").eq("organization_id", orgId),
+    db.from("profiles").select("*").eq("organization_id", orgId),
     db
       .from("actions")
       .select("priority, requested_at, actual_start")
@@ -112,15 +113,20 @@ export default async function LiveMapPage() {
       const mine = jobs.filter((j) => j.raw.assigned_to === m.id && j.stage !== "offered");
       // What they're on now: on site beats en route beats accepted.
       const cur = mine.sort((a, b) => STAGE_RANK[b.stage] - STAGE_RANK[a.stage])[0];
+      const pos = techPosition(m as never);
       return {
         id: m.id,
         name: m.name || m.email,
+        lat: pos?.lat ?? null,
+        lng: pos?.lng ?? null,
+        live: pos?.from === "live",
         job: cur
           ? {
               title: cur.raw.name,
               stageLabel: JOB_STAGE_LABEL[cur.stage],
               siteId: cur.site?.id ?? null,
               siteName: cur.site?.name ?? null,
+              moving: cur.stage === "en_route" || cur.stage === "accepted",
             }
           : null,
       };

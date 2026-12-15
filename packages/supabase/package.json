@@ -34,7 +34,9 @@
     "./actions/client-invoices": "./src/actions/client-invoices.ts",
     "./actions/staff-invoices": "./src/actions/staff-invoices.ts",
     "./actions/geocode": "./src/actions/geocode.ts",
-    "./actions/resources": "./src/actions/resources.ts"
+    "./actions/resources": "./src/actions/resources.ts",
+    "./actions/dispatch": "./src/actions/dispatch.ts",
+    "./dispatch": "./src/dispatch.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

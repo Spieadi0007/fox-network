@@ -34,7 +34,11 @@ export type LiveTech = {
   id: string;
   name: string;
   /** What they're on now, if anything. */
-  job: { title: string; stageLabel: string; siteId: string | null; siteName: string | null } | null;
+  job: { title: string; stageLabel: string; siteId: string | null; siteName: string | null; moving?: boolean } | null;
+  /** Where they are: live position if recent, else their base. */
+  lat?: number | null;
+  lng?: number | null;
+  live?: boolean;
 };
 
 export type Kpi = { label: string; value: string; sub?: string };

@@ -5,6 +5,7 @@ import { setMyAvailability } from "@fox/supabase/actions/resources";
 import { JOB_STAGE_LABEL, jobStage } from "@fox/shared";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { certStanding } from "@/app/dashboard/resources/ui";
+import { ShareLocation } from "./share-location";
 
 const OPEN = ["pending", "scheduled", "in_progress", "blocked"];
 
@@ -28,9 +29,9 @@ export default async function MePage({
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
-  const meRes = await db.from("profiles").select("name, email, availability, team_id").eq("id", user.id).single();
+  const meRes = await db.from("profiles").select("*").eq("id", user.id).single();
   const ready = !meRes.error;
-  const me = meRes.data ?? { name: null, email: user.email, availability: "available", team_id: null };
+  const me = meRes.data ?? { name: null, email: user.email, availability: "available", team_id: null, last_located_at: null };
 
   const [{ data: team }, { data: van }, { data: certs }, { data: jobs }] = ready
     ? await Promise.all([
@@ -124,6 +125,13 @@ export default async function MePage({
           </form>
         )}
       </section>
+
+      {ready && (
+        <section className="rounded-2xl border border-stone-200 bg-white p-4">
+          <div className="mb-2 text-[13px] font-semibold text-stone-900">Location</div>
+          <ShareLocation lastShared={me.last_located_at ?? null} />
+        </section>
+      )}
 
       {/* Van */}
       <section className="rounded-2xl border border-stone-200 bg-white p-4">

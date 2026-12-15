@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerClient } from "../client/server";
+import { autoDispatch } from "../dispatch";
 import { actionPrefix, nextCode } from "../utils/code-gen";
 
 async function getProfile() {
@@ -103,6 +104,15 @@ export async function createAction(values: Record<string, any>) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase as any).from("actions").update({ code }).eq("id", data.id);
       data.code = code;
+    }
+    // Nobody picked: offer it to the best technician if the org wants that.
+    if (!data.assigned_to) {
+      try {
+        const res = await autoDispatch(supabase, auth.organizationId, data.id);
+        if (res?.to) data.assigned_to = res.to.id;
+      } catch (e) {
+        console.error("auto-dispatch failed", e);
+      }
     }
     revalidatePath("/actions");
   }
