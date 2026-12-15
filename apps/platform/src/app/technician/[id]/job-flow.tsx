@@ -4,23 +4,9 @@ import type { JobStage } from "@fox/shared";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDateTime } from "@/lib/format";
 
-type Place = {
-  latitude?: number | null;
-  longitude?: number | null;
-  address?: string | null;
-  city?: string | null;
-  zip_code?: string | null;
-} | null;
+import { directionsUrl, type Place } from "@/lib/maps";
 
-/** A Google Maps directions link: coordinates when the site has them, else the address. */
-export function directionsUrl(place: Place): string | null {
-  if (!place) return null;
-  if (place.latitude != null && place.longitude != null) {
-    return `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`;
-  }
-  const text = [place.address, place.zip_code, place.city].filter(Boolean).join(", ");
-  return text ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(text)}` : null;
-}
+export { directionsUrl };
 
 function StepButton({
   actionId,
