@@ -1,15 +1,12 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
-import { JOB_STAGE_LABEL, SLA_TIER_LABEL, jobStage, slaState, type JobStage } from "@fox/shared";
+import { JOB_STAGE_LABEL, SLA_TIER_LABEL, jobStage, slaDeadline, slaState } from "@fox/shared";
 import { getAuthUser } from "@/lib/auth";
-import { PageHeader } from "@/components/page-header";
-import { SlaBadge } from "@/components/sla-badge";
-import { MapLegend, SiteMap, type MapPin } from "@/components/map";
-import { STAGE_COLOR } from "@/lib/maps";
+import { LiveMap, type LiveJob, type LiveSite, type LiveTech } from "@/components/map";
+import { STAGE_RANK } from "@/lib/maps";
 
 const OPEN = ["pending", "scheduled", "in_progress", "blocked"];
-const STAGES: JobStage[] = ["unassigned", "offered", "accepted", "en_route", "on_site"];
+const LOC_COLS = "id, name, address, city, zip_code, latitude, longitude";
 
 type Loc = {
   id: string;
@@ -35,6 +32,12 @@ type Job = {
   project: { location: Loc | null } | null;
 };
 
+function daysAgo(n: number) {
+  return new Date(Date.now() - n * 86_400_000).toISOString();
+}
+
+const addressOf = (l: Loc) => [l.address, l.zip_code, l.city].filter(Boolean).join(", ");
+
 export default async function LiveMapPage() {
   const user = await getAuthUser();
   if (!user?.organizationId) redirect("/signin");
@@ -43,132 +46,116 @@ export default async function LiveMapPage() {
   const supabase = await createServerClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
-  const locCols = "id, name, address, city, zip_code, latitude, longitude";
-  const [{ data: jobsRaw }, { data: locsRaw }, { data: people }] = await Promise.all([
+  const since = daysAgo(30);
+  const jobCols = `id, name, status, priority, assigned_to, accepted_at, en_route_at, actual_start, requested_at,
+    location:locations(${LOC_COLS}), project:projects(location:locations(${LOC_COLS}))`;
+  const [{ data: jobsRaw }, { data: locsRaw }, { data: people }, { data: doneRaw }] = await Promise.all([
+    db.from("actions").select(jobCols).eq("organization_id", orgId).in("status", OPEN),
+    db.from("locations").select(LOC_COLS).eq("organization_id", orgId),
+    db.from("profiles").select("id, name, email, role").eq("organization_id", orgId),
     db
       .from("actions")
-      .select(
-        `id, name, status, priority, assigned_to, accepted_at, en_route_at, actual_start, requested_at,
-         location:locations(${locCols}), project:projects(location:locations(${locCols}))`,
-      )
+      .select("priority, requested_at, actual_start")
       .eq("organization_id", orgId)
-      .in("status", OPEN),
-    db.from("locations").select(locCols).eq("organization_id", orgId),
-    db.from("profiles").select("id, name, email").eq("organization_id", orgId),
+      .eq("status", "completed")
+      .not("actual_start", "is", null)
+      .gte("actual_start", since),
   ]);
 
-  const nameOf = new Map<string, string>(
-    ((people ?? []) as { id: string; name: string | null; email: string }[]).map((p) => [
-      p.id,
-      p.name || p.email,
-    ]),
-  );
+  const members = (people ?? []) as { id: string; name: string | null; email: string; role: string }[];
+  const nameOf = new Map(members.map((p) => [p.id, p.name || p.email]));
 
   const now = new Date();
-  const jobs = ((jobsRaw ?? []) as Job[])
-    .map((j) => {
-      const site = j.location ?? j.project?.location ?? null;
-      return { ...j, site, stage: jobStage(j), sla: slaState(j, now) };
+  const jobs = ((jobsRaw ?? []) as Job[]).map((j) => {
+    const site = j.location ?? j.project?.location ?? null;
+    const stage = jobStage(j);
+    const sla = slaState(j, now);
+    return { raw: j, site, stage, sla };
+  });
+  jobs.sort(
+    (a, b) =>
+      STAGE_RANK[a.stage] - STAGE_RANK[b.stage] ||
+      (a.sla?.deadline.getTime() ?? Infinity) - (b.sla?.deadline.getTime() ?? Infinity),
+  );
+
+  const liveJobs: LiveJob[] = jobs.map(({ raw: j, site, stage, sla }) => ({
+    id: j.id,
+    title: j.name,
+    stage,
+    stageLabel: stage === "unassigned" ? "Needs technician" : JOB_STAGE_LABEL[stage],
+    siteId: site?.id ?? null,
+    siteName: site?.name ?? null,
+    city: site?.city ?? null,
+    techName: j.assigned_to ? (nameOf.get(j.assigned_to) ?? "Technician") : null,
+    tier: SLA_TIER_LABEL[j.priority ?? ""] ?? null,
+    sla: sla ? { label: sla.label, tone: sla.tone } : null,
+    href: `/dashboard/actions/${j.id}`,
+  }));
+
+  // Every site of the organisation, plus any job site not among them.
+  const siteMap = new Map<string, Loc>();
+  for (const l of (locsRaw ?? []) as Loc[]) siteMap.set(l.id, l);
+  for (const j of jobs) if (j.site && !siteMap.has(j.site.id)) siteMap.set(j.site.id, j.site);
+  const sites: LiveSite[] = [...siteMap.values()].map((l) => ({
+    id: l.id,
+    name: l.name,
+    sub: addressOf(l),
+    lat: l.latitude,
+    lng: l.longitude,
+    initial: (l.name.trim()[0] ?? "•").toUpperCase(),
+    href: `/dashboard/locations/${l.id}`,
+  }));
+
+  const techs: LiveTech[] = members
+    .filter((m) => m.role === "technician")
+    .map((m) => {
+      const mine = jobs.filter((j) => j.raw.assigned_to === m.id && j.stage !== "offered");
+      // What they're on now: on site beats en route beats accepted.
+      const cur = mine.sort((a, b) => STAGE_RANK[b.stage] - STAGE_RANK[a.stage])[0];
+      return {
+        id: m.id,
+        name: m.name || m.email,
+        job: cur
+          ? {
+              title: cur.raw.name,
+              stageLabel: JOB_STAGE_LABEL[cur.stage],
+              siteId: cur.site?.id ?? null,
+              siteName: cur.site?.name ?? null,
+            }
+          : null,
+      };
     })
-    .sort((a, b) => {
-      const s = STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage);
-      if (s !== 0) return s;
-      return (a.sla?.deadline.getTime() ?? Infinity) - (b.sla?.deadline.getTime() ?? Infinity);
-    });
+    .sort((a, b) => Number(!!a.job) - Number(!!b.job) || a.name.localeCompare(b.name));
 
-  const jobSites = new Set(jobs.map((j) => j.site?.id).filter(Boolean));
-  const pins: MapPin[] = [
-    // Sites with no open job, as small grey dots for context.
-    ...((locsRaw ?? []) as Loc[])
-      .filter((l) => !jobSites.has(l.id))
-      .map((l) => ({
-        id: `site-${l.id}`,
-        locationId: l.id,
-        lat: l.latitude,
-        lng: l.longitude,
-        color: STAGE_COLOR.site,
-        size: 5,
-        title: l.name,
-        lines: [[l.address, l.city].filter(Boolean).join(", ")],
-        href: `/dashboard/locations/${l.id}`,
-        hrefLabel: "View site",
-      })),
-    ...jobs
-      .filter((j) => j.site)
-      .map((j) => ({
-        id: j.id,
-        locationId: j.site!.id,
-        lat: j.site!.latitude,
-        lng: j.site!.longitude,
-        color: STAGE_COLOR[j.stage as keyof typeof STAGE_COLOR],
-        size: 10,
-        title: j.name,
-        lines: [
-          `${JOB_STAGE_LABEL[j.stage]}${j.assigned_to ? ` · ${nameOf.get(j.assigned_to) ?? "Technician"}` : ""}`,
-          `${j.site!.name}${j.site!.city ? `, ${j.site!.city}` : ""}`,
-          ...(j.sla ? [`SLA ${SLA_TIER_LABEL[j.priority ?? ""] ?? ""}: ${j.sla.label}`] : []),
-        ],
-        href: `/dashboard/actions/${j.id}`,
-        hrefLabel: "Open job",
-      })),
-  ];
-
-  const count = (s: JobStage) => jobs.filter((j) => j.stage === s).length;
+  const done = (doneRaw ?? []) as { priority: string | null; requested_at: string | null; actual_start: string }[];
+  const met = done.filter((d) => {
+    const dl = slaDeadline(d.requested_at, d.priority);
+    return dl && new Date(d.actual_start) <= dl;
+  }).length;
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Live map"
-        count={jobs.length}
-        description="Open jobs by where they stand, and every site you look after."
-      />
-
-      <MapLegend
-        items={[
-          ...STAGES.map((s) => ({ color: STAGE_COLOR[s], label: JOB_STAGE_LABEL[s], count: count(s) })),
-          { color: STAGE_COLOR.site, label: "Site, no open job" },
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-tight text-stone-900">Live map</h1>
+        <p className="text-sm text-stone-500">Open jobs where they are, and who&apos;s on them.</p>
+      </div>
+      <LiveMap
+        sites={sites}
+        jobs={liveJobs}
+        techs={techs}
+        tabs={["jobs", "techs", "queue"]}
+        addLocationHref="/dashboard/locations/new"
+        kpis={[
+          { label: "Open jobs", value: String(liveJobs.length) },
+          {
+            label: "Techs available",
+            value: String(techs.filter((t) => !t.job).length),
+            sub: `/ ${techs.length}`,
+          },
+          { label: "En route", value: String(jobs.filter((j) => j.stage === "en_route").length) },
+          { label: "SLA met, 30 days", value: done.length ? `${Math.round((met / done.length) * 100)}%` : "—" },
         ]}
       />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <SiteMap pins={pins} className="h-[620px]" />
-
-        <aside className="flex max-h-[620px] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white">
-          <div className="border-b border-stone-100 px-4 py-3 text-[13px] font-semibold text-stone-900">
-            Open jobs
-          </div>
-          {jobs.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-stone-400">No open jobs.</p>
-          ) : (
-            <ul className="flex-1 divide-y divide-stone-100 overflow-y-auto">
-              {jobs.map((j) => (
-                <li key={j.id}>
-                  <Link href={`/dashboard/actions/${j.id}`} className="flex gap-3 px-4 py-3 hover:bg-stone-50">
-                    <span
-                      className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ background: STAGE_COLOR[j.stage as keyof typeof STAGE_COLOR] }}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-stone-900">{j.name}</span>
-                      <span className="block truncate text-[12px] text-stone-500">
-                        {JOB_STAGE_LABEL[j.stage]}
-                        {j.assigned_to ? ` · ${nameOf.get(j.assigned_to) ?? "Technician"}` : ""}
-                        {j.site?.city ? ` · ${j.site.city}` : ""}
-                      </span>
-                      {!j.site && <span className="block text-[11px] text-amber-600">No site set</span>}
-                    </span>
-                    {j.sla && (
-                      <span className="shrink-0">
-                        <SlaBadge state={j.sla} />
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-      </div>
     </div>
   );
 }

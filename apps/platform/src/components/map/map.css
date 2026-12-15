@@ -1,0 +1,20 @@
+.fox-pin {
+  width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
+}
+.fox-pin span { transform: rotate(45deg); font-size: 11px; font-weight: 800; color: #fff; line-height: 1; }
+.fox-pin.alert { animation: fox-pulse 1.4s infinite; }
+.fox-pin.sel { outline: 3px solid #fbbf24; outline-offset: 2px; }
+@keyframes fox-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(248, 113, 113, .85); }
+  70% { box-shadow: 0 0 0 14px rgba(248, 113, 113, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0); }
+}
+.fox-map.dark .leaflet-popup-content-wrapper,
+.fox-map.dark .leaflet-popup-tip { background: #16161f; color: #ececf1; border: 1px solid #262633; }
+.fox-map.dark .leaflet-control-zoom a { background: #16161f !important; color: #ececf1 !important; border-color: #262633 !important; }
+.fox-map.dark .leaflet-control-attribution { background: rgba(8, 8, 12, .7) !important; color: #6b6b80 !important; }
+.fox-map.dark .leaflet-control-attribution a { color: #a1a1b5 !important; }
+.fox-map .leaflet-popup-content { margin: 12px 14px; font-size: 13px; min-width: 210px; }
+.fox-map .leaflet-container { font-family: inherit; }

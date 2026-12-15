@@ -16,7 +16,7 @@ export function directionsUrl(place: Place): string | null {
   return text ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(text)}` : null;
 }
 
-/** Pin colours, shared by every map and its legend. */
+/** Pin colours by job stage, shared by every map, its legend and its cards. */
 export const STAGE_COLOR = {
   unassigned: "#ef4444",
   offered: "#f59e0b",
@@ -24,6 +24,17 @@ export const STAGE_COLOR = {
   en_route: "#8b5cf6",
   on_site: "#10b981",
   closed: "#a8a29e",
-  site: "#a8a29e",
-  open: "#f97316",
+} as const;
+
+/** A site with nothing open. */
+export const SITE_COLOR = "#7c3aed";
+
+/** Most pressing first: a site's pin takes the colour of its top job. */
+export const STAGE_RANK = {
+  unassigned: 0,
+  offered: 1,
+  en_route: 2,
+  accepted: 3,
+  on_site: 4,
+  closed: 5,
 } as const;
