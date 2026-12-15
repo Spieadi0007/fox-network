@@ -23,6 +23,7 @@
     "./actions/client-requests": "./src/actions/client-requests.ts",
     "./actions/client-sites": "./src/actions/client-sites.ts",
     "./actions/technician-entries": "./src/actions/technician-entries.ts",
+    "./actions/technician-job": "./src/actions/technician-job.ts",
     "./actions/procedures": "./src/actions/procedures.ts",
     "./actions/procedure-entries": "./src/actions/procedure-entries.ts",
     "./actions/parts": "./src/actions/parts.ts",

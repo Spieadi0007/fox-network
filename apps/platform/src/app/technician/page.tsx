@@ -2,7 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { CalendarClock, ChevronRight, MapPin } from "lucide-react";
-import { DEFAULT_CARD_FIELDS, FIELD_LABELS } from "@fox/shared";
+import {
+  DEFAULT_CARD_FIELDS,
+  FIELD_LABELS,
+  JOB_STAGE_LABEL,
+  jobStage,
+  slaState,
+} from "@fox/shared";
+import { SlaBadge } from "@/components/sla-badge";
 import { humanize } from "@/lib/format";
 import { fieldValue, jobDate, priorityStyle, statusStyle } from "./badges";
 
@@ -162,6 +169,14 @@ export default async function TechnicianHome({
             const priority = action.priority as string;
             const status = action.status as string;
             const when = jobDate(action);
+            // Before migration 047 there is no flow to show.
+            const stage = "accepted_at" in action ? jobStage(action) : null;
+            const sla = slaState({
+              requested_at: (action.requested_at as string | undefined) ?? (action.created_at as string),
+              priority,
+              actual_start: action.actual_start as string | null,
+              status,
+            });
 
             const visibleFields = fields
               // Name, status, priority and the date line are already on the
@@ -180,11 +195,18 @@ export default async function TechnicianHome({
                     {humanize(action.action_type as string)}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${statusStyle(status)}`}
-                    >
-                      {humanize(status)}
-                    </span>
+                    {stage === "offered" ? (
+                      <span className="rounded-full bg-fox-orange px-2 py-0.5 text-[10px] font-semibold text-white">
+                        New · accept?
+                      </span>
+                    ) : (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${statusStyle(status)}`}
+                      >
+                        {stage && stage !== "accepted" ? JOB_STAGE_LABEL[stage] : humanize(status)}
+                      </span>
+                    )}
+                    {sla && <SlaBadge state={sla} />}
                     {priority && (
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${priorityStyle(priority)}`}

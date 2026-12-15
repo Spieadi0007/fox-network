@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { getAuthUser } from "@/lib/auth";
+import { slaDeadline } from "@fox/shared";
 import { formatDateTime, formatMoney, humanize } from "@/lib/format";
 import {
   AlertTriangle,
@@ -112,6 +113,13 @@ export default async function ClientRequestDetail({
   const isPending = action.approval_status === "pending";
   const currentTier = TIER_BY_PRIORITY[action.priority] ?? "standard";
   const tierLabel = SLA_OPTIONS.find((o) => o.value === currentTier)?.label;
+  // The SLA promise in plain words: when a technician will be on site by.
+  // Shown while the job is open; the request's own created_at is when the
+  // client asked, which is where the clock starts.
+  const slaDue =
+    action.status !== "completed" && action.status !== "cancelled"
+      ? slaDeadline(action.created_at, action.priority)
+      : null;
   const networkText = networkLabel(networkType) ?? "Other";
   const scheduled = formatDateTime(action.scheduled_start);
 
@@ -242,6 +250,9 @@ export default async function ClientRequestDetail({
                 <Row label="Network type" value={networkText} />
                 <Row label="Service type" value={action.action_type ? <Badge>{humanize(action.action_type)}</Badge> : null} />
                 <Row label="SLA tier" value={tierLabel} />
+                {slaDue && (
+                  <Row label="Technician on site by" value={formatDateTime(slaDue.toISOString())} />
+                )}
                 <Row label="Price" value={formatMoney(action.estimated_cost)} />
                 <Row label="Scheduled" value={scheduled} empty="Not scheduled yet" />
               </Card>

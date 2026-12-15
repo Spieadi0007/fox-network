@@ -9,6 +9,8 @@ import {
   MODULE_DEFS,
   isFixedModule,
   type FieldGroupKey,
+  jobStage,
+  slaState,
 } from "@fox/shared";
 import { formatDateTime, humanize } from "@/lib/format";
 import {
@@ -24,6 +26,8 @@ import {
   type CatalogPart,
 } from "./procedure-runner";
 import { VisitForm } from "./visit-form";
+import { JobFlow } from "./job-flow";
+import { SlaBadge } from "@/components/sla-badge";
 
 const GROUP_ICON = {
   location: MapPin,
@@ -45,10 +49,13 @@ type SubmittedEntry = {
 
 export default async function WorkOrderDetail({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ success?: string; error?: string }>;
 }) {
   const { id } = await params;
+  const { success, error: stepError } = await searchParams;
 
   const supabase = await createServerClient();
   const {
@@ -210,6 +217,17 @@ export default async function WorkOrderDetail({
     }
   }
 
+  // Before migration 047 the flow columns don't exist: behave as before, with
+  // the report open straight away and no Accept / On my way steps.
+  const hasFlow = "accepted_at" in action;
+  const stage = hasFlow ? jobStage(action) : isClosed ? "closed" : "on_site";
+  const sla = slaState({
+    requested_at: (action.requested_at as string | undefined) ?? (action.created_at as string),
+    priority: action.priority as string,
+    actual_start: action.actual_start as string | null,
+    status: action.status as string,
+  });
+
   const fieldsByGroup = (group: FieldGroupKey) =>
     detailFields.filter((f) => f.group === group);
 
@@ -225,7 +243,7 @@ export default async function WorkOrderDetail({
         className="inline-flex items-center gap-1.5 text-sm text-stone-400 transition-colors hover:text-stone-700"
       >
         <ArrowLeft className="h-4 w-4" />
-        Work orders
+        My jobs
       </Link>
 
       {/* Header */}
@@ -239,6 +257,7 @@ export default async function WorkOrderDetail({
           >
             {humanize(action.status as string)}
           </span>
+          {sla && <SlaBadge state={sla} />}
           {action.priority && (
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${priorityStyle(action.priority)}`}
@@ -256,6 +275,24 @@ export default async function WorkOrderDetail({
           {action.code as string}
         </p>
       )}
+
+      {success && (
+        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+          {success}
+        </div>
+      )}
+      {stepError && (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {stepError}
+        </div>
+      )}
+
+      <JobFlow
+        actionId={id}
+        stage={stage}
+        place={location as Parameters<typeof JobFlow>[0]["place"]}
+        arrivedAt={action.actual_start as string | null}
+      />
 
       {/* Info display — grouped */}
       <div className="mt-5 space-y-3">
@@ -301,6 +338,10 @@ export default async function WorkOrderDetail({
           stepCount={stepCount}
           closedAt={action.actual_end as string | null}
         />
+      ) : stage !== "on_site" ? (
+        <p className="mt-6 rounded-xl border border-dashed border-stone-300 bg-white px-4 py-5 text-center text-xs text-stone-500">
+          The report opens once you&apos;re on site.
+        </p>
       ) : procedureSections.length > 0 ? (
         /* When this service type has a published procedure, the technician
            works through that instead of the flat module form — completing it
