@@ -1,6 +1,7 @@
 "use client";
 import { formatDay, isoToParisLocal, savedMoment } from "@/lib/format";
 import { saveError } from "@/lib/save-error";
+import { startValue, withCurrent, withCurrentRecord } from "@/lib/select-options";
 import { SaveErrorNote } from "@/components/save-error-note";
 
 import { useTransition, useRef, useState, useEffect, useCallback, useMemo } from "react";
@@ -66,21 +67,6 @@ function resolveOptions(fieldKey: string, allOptions: ConfigurableFieldOption[])
   const configured = allOptions.filter((o) => o.field_key === fieldKey);
   if (configured.length > 0) return configured.map((o) => ({ label: o.label, value: o.code }));
   return defaults[fieldKey] ?? [];
-}
-
-/**
- * A job keeps its current value even when that value isn't among the
- * configured options — jobs made from client requests are "maintenance" /
- * "other", which an organisation's own option list may not include. Without
- * this the select shows blank, and saving the form silently drops the value.
- */
-function withCurrent(
-  options: { label: string; value: string }[],
-  current: string | null | undefined,
-) {
-  if (!current || options.some((o) => o.value === current)) return options;
-  const label = current.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-  return [{ label, value: current }, ...options];
 }
 
 type OrgMember = { id: string; name: string | null; email: string; role: string };
@@ -212,6 +198,34 @@ export function ActionForm({
   const availableAssets = preview.location_id
     ? assets.filter((a) => a.location_id === preview.location_id)
     : assets;
+  // Moving the job to another location clears the asset, which stays behind.
+  const locationMoved = !!preview.location_id && preview.location_id !== (action?.location_id ?? "");
+  const savedAsset = locationMoved ? null : action?.asset_id;
+  const assetOptions = withCurrentRecord(
+    availableAssets.map((a) => ({ label: a.name, value: a.id })),
+    savedAsset,
+    assets.find((a) => a.id === savedAsset)?.name ?? "Current asset (not in this list)",
+  );
+  const projectOptions = withCurrentRecord(
+    projects.map((p) => ({ label: p.name, value: p.id })),
+    action?.project_id,
+    "Current project (not in this list)",
+  );
+  const locationOptions = withCurrentRecord(
+    locations.map((l) => ({ label: l.name, value: l.id })),
+    action?.location_id,
+    "Current location (not in this list)",
+  );
+  const assignee = members.find((m) => m.id === action?.assigned_to);
+  const technicianOptions = withCurrentRecord(
+    members.filter((m) => m.role === "technician").map((m) => ({ label: m.name || m.email, value: m.id })),
+    action?.assigned_to,
+    assignee ? assignee.name || assignee.email : "Current person (not in this list)",
+  );
+  // The types on offer follow the project: keep the choice if it is still there.
+  const typeStart = actionTypes.some((t) => t.value === preview.action_type)
+    ? preview.action_type
+    : startValue(actionTypes, action?.action_type, "survey");
 
   return (
     <div className="max-w-5xl space-y-4 px-[26px] pb-10 pt-[22px]">
@@ -237,7 +251,7 @@ export function ActionForm({
       <form ref={formRef} onSubmit={handleSubmit} onInput={updatePreview} className="space-y-4">
         {/* What the record will be, updating as the form is filled in. */}
         <FactChips>
-          {preview.action_type && <FactChip label="Type"><span className="capitalize">{preview.action_type.replace(/_/g, " ")}</span></FactChip>}
+          {typeStart && <FactChip label="Type"><span className="capitalize">{typeStart.replace(/_/g, " ")}</span></FactChip>}
           {preview.priority && <FactChip label="Priority"><span className="capitalize">{preview.priority}</span></FactChip>}
           {projectName && <FactChip label="Project">{projectName}</FactChip>}
           {locationName && <FactChip label="Location">{locationName}</FactChip>}
@@ -260,8 +274,8 @@ export function ActionForm({
                   <SelectValue placeholder="Select project" />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  {projectOptions.map((p) => (
+                    <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -273,31 +287,34 @@ export function ActionForm({
                   <SelectValue placeholder="Select location" />
                 </SelectTrigger>
                 <SelectContent>
-                  {locations.map((loc) => (
-                    <SelectItem key={loc.id} value={loc.id}>{loc.name}</SelectItem>
+                  {locationOptions.map((l) => (
+                    <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
             <Field label="Asset" hint="the machine being serviced">
-              <Select name="asset_id" defaultValue={action?.asset_id ?? ""} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select key={locationMoved ? preview.location_id : "saved"} name="asset_id" defaultValue={savedAsset ?? ""} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select asset" />
                 </SelectTrigger>
                 <SelectContent>
-                  {availableAssets.map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.name}
-                      {a.asset_tag ? (
-                        <span className="text-stone-400 font-[family-name:var(--font-mono)] text-xs ml-1">{a.asset_tag}</span>
-                      ) : null}
-                    </SelectItem>
-                  ))}
+                  {assetOptions.map((a) => {
+                    const tag = assets.find((x) => x.id === a.value)?.asset_tag;
+                    return (
+                      <SelectItem key={a.value} value={a.value}>
+                        {a.label}
+                        {tag ? (
+                          <span className="text-stone-400 font-[family-name:var(--font-mono)] text-xs ml-1">{tag}</span>
+                        ) : null}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </Field>
             <Field label="Action type">
-              <Select name="action_type" defaultValue={action?.action_type ?? "survey"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select key={actionTypes.map((t) => t.value).join()} name="action_type" defaultValue={typeStart} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
@@ -310,7 +327,7 @@ export function ActionForm({
             </Field>
 
             <Field label="Status">
-              <Select name="status" defaultValue={action?.status ?? "pending"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="status" defaultValue={startValue(actionStatuses, action?.status, "pending")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
@@ -322,7 +339,7 @@ export function ActionForm({
               </Select>
             </Field>
             <Field label="Priority">
-              <Select name="priority" defaultValue={action?.priority ?? "medium"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="priority" defaultValue={startValue(priorities, action?.priority, "medium")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select priority" />
                 </SelectTrigger>
@@ -354,11 +371,9 @@ export function ActionForm({
                   <SelectValue placeholder="Select technician" />
                 </SelectTrigger>
                 <SelectContent>
-                  {members
-                    .filter((m) => m.role === "technician")
-                    .map((m) => (
-                      <SelectItem key={m.id} value={m.id}>{m.name || m.email}</SelectItem>
-                    ))}
+                  {technicianOptions.map((m) => (
+                    <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </Field>

@@ -20,6 +20,7 @@ import { CustomFieldsRenderer, extractCustomFields } from "@/components/custom-f
 import { Field } from "@/components/ui/field";
 import { SaveErrorNote } from "@/components/save-error-note";
 import { saveError } from "@/lib/save-error";
+import { startValue, withCurrent, withCurrentRecord } from "@/lib/select-options";
 import { Loader2 } from "lucide-react";
 
 const fi = "h-12 rounded-xl border-stone-200 px-4 text-sm placeholder:text-stone-400 shadow-none";
@@ -94,10 +95,20 @@ export function AssetForm({
   fieldOverrides?: FieldRequirementOverride[];
   fieldOptions?: ConfigurableFieldOption[];
 }) {
-  const assetTypes = resolveOptions("asset_type", fieldOptions);
-  const assetStatuses = resolveOptions("asset_status", fieldOptions);
-  const conditions = resolveOptions("asset_condition", fieldOptions);
-  const criticalityOptions = resolveOptions("criticality", fieldOptions);
+  const assetTypes = withCurrent(resolveOptions("asset_type", fieldOptions), asset?.asset_type);
+  const assetStatuses = withCurrent(resolveOptions("asset_status", fieldOptions), asset?.status);
+  const conditions = withCurrent(resolveOptions("asset_condition", fieldOptions), asset?.condition);
+  const criticalityOptions = withCurrent(resolveOptions("criticality", fieldOptions), asset?.criticality);
+  const locationOptions = withCurrentRecord(
+    locations.map((l) => ({ label: l.name, value: l.id })),
+    asset?.location_id,
+    "Current location (not in this list)",
+  );
+  const memberOptions = withCurrentRecord(
+    members.map((m) => ({ label: m.name || m.email, value: m.id })),
+    asset?.assigned_to,
+    "Current person (not in this list)",
+  );
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -211,7 +222,7 @@ export function AssetForm({
             </Field>
 
             <Field label="Asset type">
-              <Select name="asset_type" defaultValue={asset?.asset_type ?? "other"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="asset_type" defaultValue={startValue(assetTypes, asset?.asset_type, "other")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
@@ -227,7 +238,7 @@ export function AssetForm({
             </Field>
 
             <Field label="Status">
-              <Select name="status" defaultValue={asset?.status ?? "available"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="status" defaultValue={startValue(assetStatuses, asset?.status, "available")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
@@ -252,7 +263,7 @@ export function AssetForm({
             </Field>
 
             <Field label="Criticality">
-              <Select name="criticality" defaultValue={asset?.criticality ?? "medium"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="criticality" defaultValue={startValue(criticalityOptions, asset?.criticality, "medium")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select criticality" />
                 </SelectTrigger>
@@ -269,8 +280,8 @@ export function AssetForm({
                   <SelectValue placeholder="Select location" />
                 </SelectTrigger>
                 <SelectContent>
-                  {locations.map((loc) => (
-                    <SelectItem key={loc.id} value={loc.id}>{loc.name}</SelectItem>
+                  {locationOptions.map((l) => (
+                    <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -317,8 +328,8 @@ export function AssetForm({
                   <SelectValue placeholder="Select member" />
                 </SelectTrigger>
                 <SelectContent>
-                  {members.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>{m.name || m.email}</SelectItem>
+                  {memberOptions.map((m) => (
+                    <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

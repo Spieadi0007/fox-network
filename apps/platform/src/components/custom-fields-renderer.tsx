@@ -108,7 +108,8 @@ export function CustomFieldsRenderer({
                   <SelectValue placeholder={def.field_label} />
                 </SelectTrigger>
                 <SelectContent>
-                  {(def.options ?? []).map((opt) => (
+                  {/* A saved choice stays on offer after it is removed from the field. */}
+                  {[...new Set([...(val ? [String(val)] : []), ...(def.options ?? [])])].map((opt) => (
                     <SelectItem key={opt} value={opt}>{opt}</SelectItem>
                   ))}
                 </SelectContent>
