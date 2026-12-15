@@ -66,6 +66,21 @@ function resolveOptions(fieldKey: string, allOptions: ConfigurableFieldOption[])
   return defaults[fieldKey] ?? [];
 }
 
+/**
+ * A job keeps its current value even when that value isn't among the
+ * configured options — jobs made from client requests are "maintenance" /
+ * "other", which an organisation's own option list may not include. Without
+ * this the select shows blank, and saving the form silently drops the value.
+ */
+function withCurrent(
+  options: { label: string; value: string }[],
+  current: string | null | undefined,
+) {
+  if (!current || options.some((o) => o.value === current)) return options;
+  const label = current.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+  return [{ label, value: current }, ...options];
+}
+
 type OrgMember = { id: string; name: string | null; email: string; role: string };
 
 const SYSTEM_REQUIRED: Record<string, boolean> = { name: true, status: true, action_type: true, project_id: true };
@@ -102,9 +117,9 @@ export function ActionForm({
   workflowSteps?: WorkflowStep[];
 }) {
   const allActionTypes = resolveOptions("action_type", fieldOptions);
-  const actionStatuses = resolveOptions("action_status", fieldOptions);
-  const priorities = resolveOptions("priority", fieldOptions);
-  const categories = resolveOptions("category", fieldOptions);
+  const actionStatuses = withCurrent(resolveOptions("action_status", fieldOptions), action?.status);
+  const priorities = withCurrent(resolveOptions("priority", fieldOptions), action?.priority);
+  const categories = withCurrent(resolveOptions("category", fieldOptions), action?.category);
 
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -124,13 +139,17 @@ export function ActionForm({
 
   // Filter action types by workflow when a project is selected
   const actionTypes = useMemo(() => {
+    const current = action?.action_type;
     const selectedProject = projects.find((p) => p.id === preview.project_id);
-    if (!selectedProject || workflowSteps.length === 0) return allActionTypes;
+    if (!selectedProject || workflowSteps.length === 0) return withCurrent(allActionTypes, current);
     const stepsForType = workflowSteps.filter((s) => s.project_type_code === selectedProject.project_type);
-    if (stepsForType.length === 0) return allActionTypes;
+    if (stepsForType.length === 0) return withCurrent(allActionTypes, current);
     const allowedCodes = new Set(stepsForType.map((s) => s.action_type_code));
-    return allActionTypes.filter((t) => allowedCodes.has(t.value));
-  }, [allActionTypes, workflowSteps, projects, preview.project_id]);
+    return withCurrent(
+      allActionTypes.filter((t) => allowedCodes.has(t.value)),
+      current,
+    );
+  }, [allActionTypes, workflowSteps, projects, preview.project_id, action?.action_type]);
 
   function isRequired(field: string) {
     if (SYSTEM_REQUIRED[field]) return true;
