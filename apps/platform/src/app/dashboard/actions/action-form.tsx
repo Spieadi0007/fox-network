@@ -223,9 +223,10 @@ export function ActionForm({
     assignee ? assignee.name || assignee.email : "Current person (not in this list)",
   );
   // The types on offer follow the project: keep the choice if it is still there.
+  // A new job starts with no type, so that someone has to pick it.
   const typeStart = actionTypes.some((t) => t.value === preview.action_type)
     ? preview.action_type
-    : startValue(actionTypes, action?.action_type, "survey");
+    : (action?.action_type ?? "");
 
   return (
     <div className="max-w-5xl space-y-4 px-[26px] pb-10 pt-[22px]">
@@ -313,8 +314,8 @@ export function ActionForm({
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Action type">
-              <Select key={actionTypes.map((t) => t.value).join()} name="action_type" defaultValue={typeStart} onValueChange={() => setTimeout(updatePreview, 0)}>
+            <Field label="Action type" required={isRequired("action_type")}>
+              <Select key={actionTypes.map((t) => t.value).join()} name="action_type" defaultValue={typeStart} required={isRequired("action_type")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
