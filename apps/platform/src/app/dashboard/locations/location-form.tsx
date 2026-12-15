@@ -20,6 +20,7 @@ import { CustomFieldsRenderer, extractCustomFields } from "@/components/custom-f
 import { Field } from "@/components/ui/field";
 import { SaveErrorNote } from "@/components/save-error-note";
 import { saveError } from "@/lib/save-error";
+import { startValue, withCurrent } from "@/lib/select-options";
 import { Loader2 } from "lucide-react";
 
 const fi = "h-12 rounded-xl border-stone-200 px-4 text-sm placeholder:text-stone-400 shadow-none";
@@ -79,12 +80,12 @@ const DEFAULT_REQUIRED: Record<string, boolean> = {
 
 
 export function LocationForm({ location, customFieldDefinitions = [], fieldOverrides = [], fieldOptions = [] }: { location?: Location; customFieldDefinitions?: CustomFieldDefinition[]; fieldOverrides?: FieldRequirementOverride[]; fieldOptions?: ConfigurableFieldOption[] }) {
-  const clients = resolveOptions("client", fieldOptions);
-  const locationTypes = resolveOptions("location_type", fieldOptions);
-  const locationStatuses = resolveOptions("location_status", fieldOptions);
-  const countries = resolveOptions("country", fieldOptions);
-  const timezones = resolveOptions("timezone", fieldOptions);
-  const criticalityOptions = resolveOptions("criticality", fieldOptions);
+  const clients = withCurrent(resolveOptions("client", fieldOptions), location?.client);
+  const locationTypes = withCurrent(resolveOptions("location_type", fieldOptions), location?.location_type);
+  const locationStatuses = withCurrent(resolveOptions("location_status", fieldOptions), location?.status);
+  const countries = withCurrent(resolveOptions("country", fieldOptions), location?.country);
+  const timezones = withCurrent(resolveOptions("timezone", fieldOptions), location?.timezone);
+  const criticalityOptions = withCurrent(resolveOptions("criticality", fieldOptions), location?.criticality);
 
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -196,7 +197,7 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
 
             {clients.length > 0 ? (
               <Field label="Client" required={isRequired("client")}>
-                <Select name="client" defaultValue={location?.client ?? ""} onValueChange={() => setTimeout(updatePreview, 0)}>
+                <Select name="client" required={isRequired("client")} defaultValue={location?.client ?? ""} onValueChange={() => setTimeout(updatePreview, 0)}>
                   <SelectTrigger className={ft}>
                     <SelectValue placeholder="Select client" />
                   </SelectTrigger>
@@ -212,7 +213,7 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
             )}
 
             <Field label="Location type">
-              <Select name="location_type" defaultValue={location?.location_type ?? "other"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="location_type" defaultValue={startValue(locationTypes, location?.location_type, "other")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
@@ -224,7 +225,7 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
               </Select>
             </Field>
             <Field label="Status">
-              <Select name="status" defaultValue={location?.status ?? "active"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="status" defaultValue={startValue(locationStatuses, location?.status, "active")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
@@ -253,7 +254,7 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
             </div>
 
             <Field label="Country">
-              <Select name="country" defaultValue={location?.country ?? "US"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="country" defaultValue={startValue(countries, location?.country, "US")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select country" />
                 </SelectTrigger>
@@ -275,7 +276,7 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
           <h3 className="text-xs font-medium uppercase tracking-wider text-stone-400 mt-6 mb-4">Classification</h3>
           <div className="grid grid-cols-2 gap-5">
             <Field label="Timezone">
-              <Select name="timezone" defaultValue={location?.timezone ?? "America/New_York"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="timezone" defaultValue={startValue(timezones, location?.timezone, "America/New_York")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select timezone" />
                 </SelectTrigger>
@@ -289,7 +290,7 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
               </Select>
             </Field>
             <Field label="Criticality">
-              <Select name="criticality" defaultValue={location?.criticality ?? "medium"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="criticality" defaultValue={startValue(criticalityOptions, location?.criticality, "medium")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select criticality" />
                 </SelectTrigger>

@@ -6,10 +6,40 @@ import { Select as SelectPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
 
+/**
+ * Radix submits forms through a hidden native <select>, and a native select
+ * falls back to its first option when the value is empty or not in the list:
+ * an untouched dropdown would save a choice nobody made. So the value goes in
+ * a hidden input of our own, and Radix's select is left unnamed (it still
+ * handles `required`). Empty is passed on as undefined, which is what makes
+ * Radix render a blank option.
+ */
 function Select({
+  name,
+  form,
+  disabled,
+  value,
+  defaultValue,
+  onValueChange,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+  const [picked, setPicked] = React.useState(defaultValue ?? "")
+  return (
+    <>
+      <SelectPrimitive.Root
+        data-slot="select"
+        form={form}
+        disabled={disabled}
+        {...(value === undefined ? { defaultValue: defaultValue || undefined } : { value })}
+        onValueChange={(next) => {
+          setPicked(next)
+          onValueChange?.(next)
+        }}
+        {...props}
+      />
+      {name && <input type="hidden" name={name} form={form} disabled={disabled} value={value ?? picked} />}
+    </>
+  )
 }
 
 function SelectGroup({

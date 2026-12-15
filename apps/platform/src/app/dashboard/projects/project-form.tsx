@@ -21,6 +21,7 @@ import { CustomFieldsRenderer, extractCustomFields } from "@/components/custom-f
 import { Field } from "@/components/ui/field";
 import { SaveErrorNote } from "@/components/save-error-note";
 import { saveError } from "@/lib/save-error";
+import { startValue, withCurrent, withCurrentRecord } from "@/lib/select-options";
 import { Loader2 } from "lucide-react";
 
 const fi = "h-12 rounded-xl border-stone-200 px-4 text-sm placeholder:text-stone-400 shadow-none";
@@ -84,9 +85,14 @@ export function ProjectForm({
   fieldOverrides?: FieldRequirementOverride[];
   fieldOptions?: ConfigurableFieldOption[];
 }) {
-  const projectTypes = resolveOptions("project_type", fieldOptions);
-  const projectStatuses = resolveOptions("project_status", fieldOptions);
-  const priorities = resolveOptions("priority", fieldOptions);
+  const projectTypes = withCurrent(resolveOptions("project_type", fieldOptions), project?.project_type);
+  const projectStatuses = withCurrent(resolveOptions("project_status", fieldOptions), project?.status);
+  const priorities = withCurrent(resolveOptions("priority", fieldOptions), project?.priority);
+  const locationOptions = withCurrentRecord(
+    locations.map((l) => ({ label: l.name, value: l.id })),
+    project?.location_id,
+    "Current location (not in this list)",
+  );
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -199,14 +205,14 @@ export function ProjectForm({
                   <SelectValue placeholder="Select location" />
                 </SelectTrigger>
                 <SelectContent>
-                  {locations.map((loc) => (
-                    <SelectItem key={loc.id} value={loc.id}>{loc.name}</SelectItem>
+                  {locationOptions.map((l) => (
+                    <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
             <Field label="Project type">
-              <Select name="project_type" defaultValue={project?.project_type ?? "deployment"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="project_type" defaultValue={startValue(projectTypes, project?.project_type, "deployment")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
@@ -219,7 +225,7 @@ export function ProjectForm({
             </Field>
 
             <Field label="Status">
-              <Select name="status" defaultValue={project?.status ?? "draft"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="status" defaultValue={startValue(projectStatuses, project?.status, "draft")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
@@ -231,7 +237,7 @@ export function ProjectForm({
               </Select>
             </Field>
             <Field label="Priority">
-              <Select name="priority" defaultValue={project?.priority ?? "medium"} onValueChange={() => setTimeout(updatePreview, 0)}>
+              <Select name="priority" defaultValue={startValue(priorities, project?.priority, "medium")} onValueChange={() => setTimeout(updatePreview, 0)}>
                 <SelectTrigger className={ft}>
                   <SelectValue placeholder="Select priority" />
                 </SelectTrigger>
