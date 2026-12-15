@@ -12,7 +12,7 @@ export function SlaBadge({ state }: { state: SlaState }) {
   return (
     <span
       title={`SLA deadline ${state.deadline.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}`}
-      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${TONE[state.tone]}`}
+      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${TONE[state.tone]}`}
     >
       {state.label}
     </span>

@@ -190,13 +190,13 @@ export default async function TechnicianHome({
                 href={`/technician/${action.id}`}
                 className="block rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition-all hover:border-stone-300 hover:shadow-md"
               >
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">
                     {humanize(action.action_type as string)}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {stage === "offered" ? (
-                      <span className="rounded-full bg-fox-orange px-2 py-0.5 text-[10px] font-semibold text-white">
+                      <span className="whitespace-nowrap rounded-full bg-fox-orange px-2 py-0.5 text-[10px] font-semibold text-white">
                         New · accept?
                       </span>
                     ) : (
