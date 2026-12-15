@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { deleteCertification, saveCertification } from "@fox/supabase/actions/resources";
+import { saveRequiredCertifications } from "@fox/supabase/actions/dispatch";
+import { getServiceTypes } from "@fox/supabase/actions/service-types";
 import { getAuthUser } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -35,9 +37,11 @@ export default async function CertificationsPage({
   const supabase = await createServerClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
-  const [certsRes, { data: held }] = await Promise.all([
+  const [certsRes, { data: held }, { data: types }, { data: reqs }] = await Promise.all([
     db.from("certifications").select("*").eq("organization_id", orgId).order("name"),
     db.from("technician_certifications").select("certification_id, expires_on").eq("organization_id", orgId),
+    getServiceTypes(orgId),
+    db.from("service_type_certifications").select("action_type_code, certification_id").eq("organization_id", orgId),
   ]);
   if (certsRes.error) {
     return (
@@ -54,6 +58,10 @@ export default async function CertificationsPage({
     if (!h.expires_on || h.expires_on >= todayIso) holders.set(h.certification_id, (holders.get(h.certification_id) ?? 0) + 1);
   }
   const editing = certs.find((c) => c.id === edit);
+  const activeTypes = ((types ?? []) as { code: string; label: string; is_active: boolean }[]).filter((t) => t.is_active);
+  const needed = new Set(
+    ((reqs ?? []) as { action_type_code: string; certification_id: string }[]).map((r) => `${r.action_type_code}|${r.certification_id}`),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -151,6 +159,51 @@ export default async function CertificationsPage({
           </form>
         </Card>
       </div>
+
+      {certs.length > 0 && (
+        <Card title="Required for each service type">
+          <p className="mb-4 text-[12px] text-stone-500">
+            Dispatch only offers a job to technicians holding every certification ticked for its service type.
+          </p>
+          <form action={saveRequiredCertifications} className="flex flex-col gap-4">
+            <div className="-mx-5 overflow-x-auto">
+              <table className="w-full">
+                <thead className="border-b border-stone-100">
+                  <tr>
+                    <th className={thCls}>Service type</th>
+                    {certs.map((c) => (
+                      <th key={c.id} className={`${thCls} text-center`}>
+                        {c.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {activeTypes.map((t) => (
+                    <tr key={t.code}>
+                      <td className={tdCls}>{t.label}</td>
+                      {certs.map((c) => (
+                        <td key={c.id} className={`${tdCls} text-center`}>
+                          <input
+                            type="checkbox"
+                            name="req"
+                            value={`${t.code}|${c.id}`}
+                            defaultChecked={needed.has(`${t.code}|${c.id}`)}
+                            className="h-4 w-4 accent-stone-900"
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <Save>Save requirements</Save>
+            </div>
+          </form>
+        </Card>
+      )}
     </div>
   );
 }

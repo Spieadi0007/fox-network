@@ -9,6 +9,7 @@ import {
 } from "@fox/supabase/actions/resources";
 import { JOB_STAGE_LABEL, jobStage } from "@fox/shared";
 import { getAuthUser } from "@/lib/auth";
+import { setTechnicianBase } from "@fox/supabase/actions/dispatch";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Card, Field, NeedsMigration, Notice, Pill, Save, certStanding, dangerBtn, initialsOf, inputCls } from "../../ui";
 
@@ -33,7 +34,7 @@ export default async function TechnicianPage({
   const db = supabase as any;
   const techRes = await db
     .from("profiles")
-    .select("id, name, email, role, availability, team_id, phone, max_radius_km")
+    .select("*")
     .eq("id", id)
     .eq("organization_id", orgId)
     .maybeSingle();
@@ -187,6 +188,30 @@ export default async function TechnicianPage({
           <p className="mt-2 text-[11px] text-stone-400">Leave the expiry blank to use the certification&apos;s usual validity from today.</p>
         </Card>
       </div>
+
+      <Card title="Location for dispatch">
+        <form action={setTechnicianBase} className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <input type="hidden" name="id" value={tech.id} />
+          <Field label="Base (home or depot address)">
+            <input
+              name="base_address"
+              defaultValue={tech.base_address ?? ""}
+              placeholder="12 rue de la Paix, 75002 Paris"
+              className={inputCls}
+            />
+          </Field>
+          <div className="flex items-end">
+            <Save pending="Locating…">Save base</Save>
+          </div>
+        </form>
+        <p className="mt-2 text-[12px] text-stone-500">
+          {tech.last_located_at
+            ? `Last shared live position ${new Date(tech.last_located_at).toLocaleString("en-GB", { timeZone: "Europe/Paris", dateStyle: "medium", timeStyle: "short" })}. Positions older than 12 hours fall back to the base.`
+            : tech.base_lat != null
+              ? "Located from the base. They can also share a live position from the Me tab in the app."
+              : "Not located yet: dispatch can't measure the distance to their jobs until a base is set or they share their position."}
+        </p>
+      </Card>
 
       <Card title="Recent jobs">
         {jobList.length === 0 ? (

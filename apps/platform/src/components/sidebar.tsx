@@ -32,6 +32,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: "/dashboard", label: "Overview", exact: true },
       { href: "/dashboard/map", label: "Live map" },
+      { href: "/dashboard/dispatch", label: "Dispatch" },
       { href: "/dashboard/requests", label: "Requests" },
       { href: "/dashboard/actions", label: "Actions", count: "actions" },
       { href: "/dashboard/projects", label: "Projects", count: "projects" },

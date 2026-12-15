@@ -21,6 +21,9 @@ import { Visits } from "./visits";
 import { Timeline } from "./timeline";
 import { JOB_STAGE_LABEL, SLA_TIER_LABEL, jobStage, slaState } from "@fox/shared";
 import { SlaBadge } from "@/components/sla-badge";
+import { DispatchRanking } from "@/components/dispatch-ranking";
+import { rankJob } from "@fox/supabase/dispatch";
+import { createServerClient } from "@fox/supabase/client/server";
 
 const when = (v: string | null | undefined) => (v ? formatDateTime(v) : null);
 const euros = (v: number | string | null | undefined) =>
@@ -41,6 +44,17 @@ export default async function ActionDetailPage({
   ]);
 
   if (!action) notFound();
+
+  // Staff see who the job should go to, while it is still open and not under way.
+  const staff = user.role === "admin" || user.role === "manager";
+  const dispatchable =
+    staff &&
+    ["pending", "scheduled", "blocked"].includes(action.status) &&
+    !action.en_route_at &&
+    !action.actual_start;
+  const ranking = dispatchable
+    ? await rankJob(await createServerClient(), user.organizationId, action.id).catch(() => null)
+    : null;
 
   const canEdit =
     user.role === "admin" ||
@@ -97,6 +111,15 @@ export default async function ActionDetailPage({
         )}
       </FactChips>
 
+
+      {ranking && (
+        <section id="dispatch" className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+          <div className="border-b border-stone-100 bg-stone-50/60 px-4 py-2.5 text-[13px] font-semibold text-stone-900">
+            Dispatch · nearest available certified technician first
+          </div>
+          <DispatchRanking ranking={ranking} assignedTo={action.assigned_to ?? null} back={`/dashboard/actions/${action.id}`} />
+        </section>
+      )}
 
       <Visits actionId={action.id} />
 

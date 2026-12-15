@@ -196,7 +196,7 @@ export function LiveMap({
 
   const mapBox = (
     <div className={`relative overflow-hidden ${compact ? "h-[52dvh] min-h-[320px] rounded-2xl" : "h-full"}`}>
-      <MapCanvas sites={sites} jobs={jobs} style={style} fitTick={fitTick} focus={focus} onPlaced={onPlaced} />
+      <MapCanvas sites={sites} jobs={jobs} techs={techs} style={style} fitTick={fitTick} focus={focus} onPlaced={onPlaced} />
 
       {/* Toolbar */}
       <div className="absolute left-14 top-3 z-[500] flex flex-wrap gap-2">
