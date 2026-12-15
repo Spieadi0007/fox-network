@@ -71,7 +71,10 @@ export default async function WorkOrderDetail({
       "*, location:locations(*), project:projects(name, location:locations(*))",
     )
     .eq("id", id)
-    .single();
+    // Only your own jobs. The database rule (046) says the same; this keeps
+    // the page right even before that migration has run.
+    .eq("assigned_to", user.id)
+    .maybeSingle();
   if (!action) notFound();
 
   const directLocation = (action.location as Record<string, unknown> | null) ?? null;
