@@ -33,7 +33,8 @@
     "./actions/client-spare-parts": "./src/actions/client-spare-parts.ts",
     "./actions/client-invoices": "./src/actions/client-invoices.ts",
     "./actions/staff-invoices": "./src/actions/staff-invoices.ts",
-    "./actions/geocode": "./src/actions/geocode.ts"
+    "./actions/geocode": "./src/actions/geocode.ts",
+    "./actions/resources": "./src/actions/resources.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
