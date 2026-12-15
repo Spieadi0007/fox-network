@@ -18,6 +18,9 @@ import {
 } from "@/components/record";
 import { ActionDetailClient } from "./action-detail-client";
 import { Visits } from "./visits";
+import { Timeline } from "./timeline";
+import { JOB_STAGE_LABEL, SLA_TIER_LABEL, jobStage, slaState } from "@fox/shared";
+import { SlaBadge } from "@/components/sla-badge";
 
 const when = (v: string | null | undefined) => (v ? formatDateTime(v) : null);
 const euros = (v: number | string | null | undefined) =>
@@ -45,6 +48,9 @@ export default async function ActionDetailPage({
     (user.role === "technician" && action.assigned_to === user.id);
 
   const technician = action.assigned_profile?.name ?? action.assigned_profile?.email ?? null;
+  const sla = slaState({ ...action, requested_at: action.requested_at ?? action.created_at });
+  // Before migration 047 there are no flow timestamps to read a stage from.
+  const stage = "accepted_at" in action ? jobStage(action) : null;
 
   return (
     <Page>
@@ -73,14 +79,28 @@ export default async function ActionDetailPage({
             Open
           </FactChip>
         )}
-        <FactChip label="Priority">
-          <span className="capitalize">{action.priority}</span>
+        <FactChip label="SLA">
+          {SLA_TIER_LABEL[action.priority] ?? action.priority}
+          {sla && (
+            <span className="ml-1.5 align-middle">
+              <SlaBadge state={sla} />
+            </span>
+          )}
         </FactChip>
-        {technician && <FactChip label="Technician">{technician}</FactChip>}
+        {technician && (
+          <FactChip label="Technician">
+            {technician}
+            {stage && stage !== "closed" && (
+              <span className="ml-1.5 text-stone-500">· {JOB_STAGE_LABEL[stage]}</span>
+            )}
+          </FactChip>
+        )}
       </FactChips>
 
 
       <Visits actionId={action.id} />
+
+      <Timeline actionId={action.id} />
 
       <Panel title="Details">
         <FieldGrid>
