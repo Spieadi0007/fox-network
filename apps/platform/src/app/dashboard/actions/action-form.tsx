@@ -1,5 +1,5 @@
 "use client";
-import { formatDay } from "@/lib/format";
+import { formatDay, isoToParisLocal, savedMoment } from "@/lib/format";
 
 import { useTransition, useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -175,11 +175,11 @@ export function ActionForm({
         priority: form.get("priority") as string,
         category: (form.get("category") as string) || null,
         assigned_to: (form.get("assigned_to") as string) || null,
-        due_date: (form.get("due_date") as string) || null,
-        scheduled_start: (form.get("scheduled_start") as string) || null,
-        scheduled_end: (form.get("scheduled_end") as string) || null,
-        actual_start: (form.get("actual_start") as string) || null,
-        actual_end: (form.get("actual_end") as string) || null,
+        due_date: savedMoment(form.get("due_date"), action?.due_date),
+        scheduled_start: savedMoment(form.get("scheduled_start"), action?.scheduled_start),
+        scheduled_end: savedMoment(form.get("scheduled_end"), action?.scheduled_end),
+        actual_start: savedMoment(form.get("actual_start"), action?.actual_start),
+        actual_end: savedMoment(form.get("actual_end"), action?.actual_end),
         estimated_duration_min: form.get("estimated_duration_min") ? Number(form.get("estimated_duration_min")) : null,
         actual_duration_min: form.get("actual_duration_min") ? Number(form.get("actual_duration_min")) : null,
         estimated_cost: form.get("estimated_cost") ? Number(form.get("estimated_cost")) : null,
@@ -364,22 +364,22 @@ export function ActionForm({
           <h3 className="text-xs font-medium uppercase tracking-wider text-stone-400 mt-6 mb-4">Scheduling</h3>
           <div className="grid grid-cols-2 gap-5">
             <Field label="Due date" htmlFor="due_date">
-              <Input id="due_date" className={fi} name="due_date" type="datetime-local" defaultValue={action?.due_date?.slice(0, 16) ?? ""} />
+              <Input id="due_date" className={fi} name="due_date" type="datetime-local" defaultValue={isoToParisLocal(action?.due_date)} />
             </Field>
             <Field label="Est. duration" hint="minutes" htmlFor="estimated_duration_min">
               <Input id="estimated_duration_min" className={fi} placeholder="0" name="estimated_duration_min" type="number" min="0" defaultValue={action?.estimated_duration_min ?? ""} />
             </Field>
             <Field label="Scheduled start" htmlFor="scheduled_start">
-              <Input id="scheduled_start" className={fi} name="scheduled_start" type="datetime-local" defaultValue={action?.scheduled_start?.slice(0, 16) ?? ""} />
+              <Input id="scheduled_start" className={fi} name="scheduled_start" type="datetime-local" defaultValue={isoToParisLocal(action?.scheduled_start)} />
             </Field>
             <Field label="Scheduled end" htmlFor="scheduled_end">
-              <Input id="scheduled_end" className={fi} name="scheduled_end" type="datetime-local" defaultValue={action?.scheduled_end?.slice(0, 16) ?? ""} />
+              <Input id="scheduled_end" className={fi} name="scheduled_end" type="datetime-local" defaultValue={isoToParisLocal(action?.scheduled_end)} />
             </Field>
             <Field label="Actual start" htmlFor="actual_start">
-              <Input id="actual_start" className={fi} name="actual_start" type="datetime-local" defaultValue={action?.actual_start?.slice(0, 16) ?? ""} />
+              <Input id="actual_start" className={fi} name="actual_start" type="datetime-local" defaultValue={isoToParisLocal(action?.actual_start)} />
             </Field>
             <Field label="Actual end" htmlFor="actual_end">
-              <Input id="actual_end" className={fi} name="actual_end" type="datetime-local" defaultValue={action?.actual_end?.slice(0, 16) ?? ""} />
+              <Input id="actual_end" className={fi} name="actual_end" type="datetime-local" defaultValue={isoToParisLocal(action?.actual_end)} />
             </Field>
             <Field label="Actual duration" hint="minutes" htmlFor="actual_duration_min">
               <Input id="actual_duration_min" className={fi} placeholder="0" name="actual_duration_min" type="number" min="0" defaultValue={action?.actual_duration_min ?? ""} />

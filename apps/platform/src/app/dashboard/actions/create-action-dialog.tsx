@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { isoToParisLocal, savedMoment } from "@/lib/format";
 import { createAction, updateAction } from "@fox/supabase/actions/actions";
 import type { ActionItem, Project } from "@fox/supabase";
 import { ClipboardList, Loader2 } from "lucide-react";
@@ -80,8 +81,8 @@ export function CreateActionDialog({
         action_type: form.get("action_type") as string,
         status: form.get("status") as string,
         priority: form.get("priority") as string,
-        scheduled_start: (form.get("scheduled_start") as string) || null,
-        scheduled_end: (form.get("scheduled_end") as string) || null,
+        scheduled_start: savedMoment(form.get("scheduled_start"), action?.scheduled_start),
+        scheduled_end: savedMoment(form.get("scheduled_end"), action?.scheduled_end),
         notes: (form.get("notes") as string) || null,
       };
 
@@ -226,7 +227,7 @@ export function CreateActionDialog({
                   id="scheduled_start"
                   name="scheduled_start"
                   type="datetime-local"
-                  defaultValue={action?.scheduled_start?.slice(0, 16) ?? ""}
+                  defaultValue={isoToParisLocal(action?.scheduled_start)}
                 />
               </div>
               <div className="space-y-1.5">
@@ -235,7 +236,7 @@ export function CreateActionDialog({
                   id="scheduled_end"
                   name="scheduled_end"
                   type="datetime-local"
-                  defaultValue={action?.scheduled_end?.slice(0, 16) ?? ""}
+                  defaultValue={isoToParisLocal(action?.scheduled_end)}
                 />
               </div>
             </div>
