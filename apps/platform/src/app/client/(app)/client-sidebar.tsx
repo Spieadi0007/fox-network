@@ -14,6 +14,7 @@ import {
   Receipt,
   MapPin,
   Cpu,
+  Map,
 } from "lucide-react";
 import { signOut } from "@fox/supabase/auth/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -22,6 +23,7 @@ import { cn } from "@/lib/cn";
 const NAV = [
   { href: "/client/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/client/requests", label: "Requests", icon: ClipboardList },
+  { href: "/client/map", label: "Map", icon: Map },
   { href: "/client/locations", label: "Locations", icon: MapPin },
   { href: "/client/assets", label: "Assets", icon: Cpu },
   {

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Briefcase, History } from "lucide-react";
+import { Briefcase, History, Map } from "lucide-react";
 
 const TABS = [
   { href: "/technician", label: "My jobs", icon: Briefcase },
+  { href: "/technician/map", label: "Map", icon: Map },
   { href: "/technician/history", label: "Job history", icon: History },
 ] as const;
 
@@ -16,17 +17,22 @@ const TABS = [
  */
 export function TechTabs() {
   const pathname = usePathname();
-  const onHistory =
-    pathname === "/technician/history" || pathname.startsWith("/technician/history/");
+  const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+  // "My jobs" also covers a job's own page (/technician/<id>).
+  const current = under("/technician/history")
+    ? "/technician/history"
+    : under("/technician/map")
+      ? "/technician/map"
+      : "/technician";
 
   return (
     <nav
       aria-label="Technician"
       className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
     >
-      <ul className="grid grid-cols-2">
+      <ul className="grid grid-cols-3">
         {TABS.map((tab) => {
-          const active = tab.href === "/technician/history" ? onHistory : !onHistory;
+          const active = tab.href === current;
           const Icon = tab.icon;
           return (
             <li key={tab.href}>
