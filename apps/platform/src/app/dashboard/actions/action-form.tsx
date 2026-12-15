@@ -134,10 +134,10 @@ export function ActionForm({
     const stepsForType = workflowSteps.filter((s) => s.project_type_code === selectedProject.project_type);
     if (stepsForType.length === 0) return withCurrent(allActionTypes, current);
     const allowedCodes = new Set(stepsForType.map((s) => s.action_type_code));
-    return withCurrent(
-      allActionTypes.filter((t) => allowedCodes.has(t.value)),
-      current,
-    );
+    const allowed = allActionTypes.filter((t) => allowedCodes.has(t.value));
+    // The workflow can name only types this organisation no longer has. A type
+    // is required, so an empty list would make the job impossible to save.
+    return withCurrent(allowed.length > 0 ? allowed : allActionTypes, current);
   }, [allActionTypes, workflowSteps, projects, preview.project_id, action?.action_type]);
 
   function isRequired(field: string) {
