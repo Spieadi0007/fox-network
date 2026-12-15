@@ -47,8 +47,11 @@ const GROUPS: NavGroup[] = [
   {
     heading: "Resources",
     items: [
-      { href: "/dashboard/members", label: "Members", count: "members" },
+      { href: "/dashboard/resources/technicians", label: "Technicians" },
+      { href: "/dashboard/resources/teams", label: "Teams" },
+      { href: "/dashboard/resources/vans", label: "Vans & warehouses" },
       { href: "/dashboard/settings/parts", label: "Spare parts" },
+      { href: "/dashboard/members", label: "Members", count: "members" },
     ],
   },
   {
@@ -58,6 +61,7 @@ const GROUPS: NavGroup[] = [
       { href: "/dashboard/settings/workflows", label: "Action templates" },
       { href: "/dashboard/settings/custom-fields", label: "Custom fields" },
       { href: "/dashboard/settings/field-options", label: "Field options" },
+      { href: "/dashboard/resources/certifications", label: "Certifications" },
     ],
   },
   {
