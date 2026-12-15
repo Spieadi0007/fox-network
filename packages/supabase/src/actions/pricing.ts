@@ -135,7 +135,7 @@ export async function savePriceList(f: FormData) {
     const { error } = await c.db.from("price_list_extras").insert(extraRows);
     if (error) done(to, { error: "Couldn't save the extras." });
   }
-  await c.db.from("price_lists").update({ notes: text(f, "notes") }).eq("id", listId);
+  await c.db.from("price_lists").update({ updated_at: new Date().toISOString() }).eq("id", listId);
   done(to, { success: "Prices saved" });
 }
 

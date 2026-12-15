@@ -59,12 +59,12 @@ export default async function PricingPage({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
   const [{ data: lists }, { data: types }, clients] = await Promise.all([
-    db.from("price_lists").select("id, kind, client_org_id, notes, updated_at").eq("organization_id", orgId),
+    db.from("price_lists").select("id, kind, client_org_id, updated_at").eq("organization_id", orgId),
     getServiceTypes(orgId),
     getClientOrganizations(),
   ]);
   const clientName = new Map(clients.map((c) => [c.id, c.name]));
-  const all = (lists ?? []) as { id: string; kind: string; client_org_id: string | null; notes: string; updated_at: string }[];
+  const all = (lists ?? []) as { id: string; kind: string; client_org_id: string | null; updated_at: string }[];
   const clientLists = all
     .filter((l) => l.kind === "client")
     .sort((a, b) => (clientName.get(a.client_org_id!) ?? "").localeCompare(clientName.get(b.client_org_id!) ?? ""));
@@ -334,16 +334,6 @@ export default async function PricingPage({
                   </table>
                 </div>
               )}
-            </Card>
-
-            <Card title="Notes">
-              <textarea
-                name="notes"
-                defaultValue={current.notes}
-                rows={2}
-                placeholder={isClient ? "Contract reference, validity, conditions…" : "Anything staff should know about standard prices"}
-                className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm focus:border-stone-400 focus:outline-none"
-              />
             </Card>
 
             <div className="flex items-center justify-between">
