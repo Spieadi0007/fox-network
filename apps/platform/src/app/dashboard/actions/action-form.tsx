@@ -1,5 +1,6 @@
 "use client";
 import { formatDay, isoToParisLocal, savedMoment } from "@/lib/format";
+import { saveError } from "@/lib/save-error";
 
 import { useTransition, useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -122,6 +123,7 @@ export function ActionForm({
   const categories = withCurrent(resolveOptions("category", fieldOptions), action?.category);
 
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const isEdit = !!action;
   const formRef = useRef<HTMLFormElement>(null);
@@ -162,6 +164,7 @@ export function ActionForm({
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const tagsRaw = (form.get("tags") as string) || "";
+    setError(null);
 
     startTransition(async () => {
       const values = {
@@ -190,13 +193,13 @@ export function ActionForm({
         custom_fields: extractCustomFields(form, customFieldDefinitions),
       };
 
-      if (isEdit) {
-        await updateAction(action!.id, values);
-        router.push(`/dashboard/actions/${action!.id}`);
-      } else {
-        await createAction(values);
-        router.push("/dashboard/actions");
+      // Leaving on a failed save would lose what was typed without a word.
+      const failed = await saveError(() => (isEdit ? updateAction(action!.id, values) : createAction(values)));
+      if (failed) {
+        setError(failed);
+        return;
       }
+      router.push(isEdit ? `/dashboard/actions/${action!.id}` : "/dashboard/actions");
       router.refresh();
     });
   }
@@ -439,6 +442,12 @@ export function ActionForm({
                 values={(action?.custom_fields as Record<string, unknown>) ?? {}}
               />
             </div>
+          )}
+
+          {error && (
+            <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </p>
           )}
 
           <div className="flex justify-end mt-8">
