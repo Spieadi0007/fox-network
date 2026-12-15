@@ -1,5 +1,6 @@
 import { Notice, PageHeader } from "../../portal-ui";
 import { NewRequestForm } from "./new-request-form";
+import { clientPrices } from "../client-prices";
 
 export default async function NewRequestPage({
   searchParams,
@@ -23,7 +24,7 @@ export default async function NewRequestPage({
           before creating anything, so posting this form twice — the
           double-click the submit button cannot catch until React has
           hydrated — produces one request, not two. */}
-      <NewRequestForm submissionKey={crypto.randomUUID()} />
+      <NewRequestForm submissionKey={crypto.randomUUID()} prices={await clientPrices()} />
     </div>
   );
 }

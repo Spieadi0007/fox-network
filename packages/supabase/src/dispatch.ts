@@ -236,6 +236,19 @@ export async function rankJob(db: Db, orgId: string, jobId: string, roster?: Ros
 }
 
 /**
+ * Give a job to a technician, recording how far they are from it (priced as
+ * travel, 050). Before 050 the column doesn't exist, so retry without it.
+ */
+export async function assignJob(db: Db, jobId: string, to: { id: string; km: number | null } | null) {
+  const row = { assigned_to: to?.id ?? null, distance_km: to?.km ?? null };
+  let res = await db.from("actions").update(row).eq("id", jobId).select("id");
+  if (res.error && /distance_km/.test(res.error.message ?? "")) {
+    res = await db.from("actions").update({ assigned_to: row.assigned_to }).eq("id", jobId).select("id");
+  }
+  return res as { data: { id: string }[] | null; error: { message: string } | null };
+}
+
+/**
  * Offer a job to its best match. Returns who it went to, or why nobody.
  * Assigning makes it "offered" (047 resets the flow on reassignment).
  */
@@ -251,7 +264,7 @@ export async function offerToBest(
     const reasons = new Set(r.candidates.flatMap((c) => c.why));
     return { to: null, reason: r.candidates.length ? [...reasons].slice(0, 3).join(" · ") : "No technicians yet" };
   }
-  const { error } = await db.from("actions").update({ assigned_to: r.best.id }).eq("id", jobId).eq("organization_id", orgId);
+  const { error } = await assignJob(db, jobId, r.best);
   if (error) return { to: null, reason: error.message };
   return { to: r.best };
 }

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createServerClient } from "../client/server";
 import { autoDispatch } from "../dispatch";
+import { basePrice, loadPriceBook } from "../pricing";
 import type { ActionType, Priority } from "../types";
 
 /**
@@ -205,6 +206,21 @@ const SERVICE_LABEL: Record<string, string> = {
   installation: "Installation",
 };
 
+/**
+ * The price for a request, in euros: the client's price list, else Fox's
+ * standard one, else the website price for the tier.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function listPrice(db: any, clientOrgId: string, actionType: string, priority: Priority, fallback: number) {
+  try {
+    const book = await loadPriceBook(db, { clientOrgId });
+    if (!book.standard && !book.own) return fallback;
+    return basePrice(book, actionType, priority).cents / 100;
+  } catch {
+    return fallback;
+  }
+}
+
 function pick(formData: FormData, key: string): string {
   return ((formData.get(key) as string) ?? "").trim();
 }
@@ -312,8 +328,8 @@ export async function submitClientRequest(
   }
 
   const priority: Priority = PRIORITY_BY_TIER[slaTier] ?? "medium";
-  const price = PRICE_BY_TIER[slaTier] ?? 150;
   const actionType: ActionType = ACTION_BY_SERVICE[serviceType] ?? "maintenance";
+  const price = await listPrice(db, orgId, actionType, priority, PRICE_BY_TIER[slaTier] ?? 150);
   const serviceLabel = SERVICE_LABEL[actionType] ?? "Request";
 
   // Claim this submission before creating anything. The form carries a key
@@ -540,8 +556,8 @@ export async function updateClientRequest(
   }
 
   const priority: Priority = PRIORITY_BY_TIER[slaTier] ?? "medium";
-  const price = PRICE_BY_TIER[slaTier] ?? 200;
   const actionType: ActionType = ACTION_BY_SERVICE[serviceType] ?? "maintenance";
+  const price = await listPrice(db, orgId, actionType, priority, PRICE_BY_TIER[slaTier] ?? 200);
   const serviceLabel = SERVICE_LABEL[actionType] ?? "Request";
 
   if (action.location_id) {

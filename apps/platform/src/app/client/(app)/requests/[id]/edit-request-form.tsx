@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Building2, Wrench } from "lucide-react";
 import {
@@ -47,18 +47,22 @@ export function EditRequestForm({
   defaults,
   detailedAction,
   comment,
+  prices,
 }: {
   requestId: string;
   networkText: string;
   defaults: Record<Fields, string>;
   detailedAction: React.ReactNode;
   comment: React.ReactNode;
+  /** service type → SLA tier code → price in euros, from the client's price list. */
+  prices?: Record<string, Record<string, number>>;
 }) {
   const [state, formAction] = useActionState<RequestFormState, FormData>(
     updateClientRequest,
     null,
   );
   const v: Record<Fields, string> = { ...defaults, ...state?.values };
+  const [service, setService] = useState(v.service_type);
 
   return (
     <form action={formAction} className="flex flex-col gap-8">
@@ -133,7 +137,7 @@ export function EditRequestForm({
             <div className="flex flex-col gap-3.5">
               <div>
                 <label htmlFor="service_type" className={labelCls}>Service type *</label>
-                <select id="service_type" name="service_type" required defaultValue={v.service_type} className={inputCls}>
+                <select id="service_type" name="service_type" required value={service} onChange={(e) => setService(e.target.value)} className={inputCls}>
                   {SERVICE_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -158,7 +162,7 @@ export function EditRequestForm({
                         <span className="block text-sm font-bold text-portal-text">{o.label}</span>
                         <span className="block text-[12px] text-portal-dim">{o.response}</span>
                       </span>
-                      <span className="font-mono text-sm font-semibold text-portal-text">{formatMoney(o.price)}</span>
+                      <span className="font-mono text-sm font-semibold text-portal-text">{formatMoney(prices?.[service]?.[o.value] ?? o.price)}</span>
                     </label>
                   ))}
                 </div>
