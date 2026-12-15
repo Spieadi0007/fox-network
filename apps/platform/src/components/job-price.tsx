@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { createServerClient } from "@fox/supabase/client/server";
 import { getServiceTypes } from "@fox/supabase/actions/service-types";
 import { addJobExtra, removeJobExtra } from "@fox/supabase/actions/pricing";
-import { clientOrgOfJob, extraTerms, loadPriceBook, quoteJob } from "@fox/supabase/pricing";
+import { agreedCents, extraTerms, loadPriceBook, quoteJob } from "@fox/supabase/pricing";
 import { SLA_TIER_LABEL } from "@fox/shared";
 import { SubmitButton } from "@/components/ui/submit-button";
 
@@ -16,6 +17,7 @@ type Job = {
   actual_end?: string | null;
   distance_km?: number | string | null;
   client_request_id?: string | null;
+  estimated_cost?: number | string | null;
 };
 
 /** What the client pays for this job, line by line, from their price list. */
@@ -23,17 +25,21 @@ export async function JobPrice({ orgId, job }: { orgId: string; job: Job }) {
   const supabase = await createServerClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
-  const clientOrg = await clientOrgOfJob(db, job);
-  const [book, { data: types }, manualRes, { data: client }] = await Promise.all([
+  const { data: request } = job.client_request_id
+    ? await db.from("actions").select("organization_id, action_type, priority").eq("id", job.client_request_id).maybeSingle()
+    : { data: null };
+  const clientOrg = (request?.organization_id as string | undefined) ?? null;
+  const [book, { data: types }, manualRes, { data: client }, { data: billed }] = await Promise.all([
     loadPriceBook(db, { ownerOrgId: orgId, clientOrgId: clientOrg }),
     getServiceTypes(orgId),
     db.from("action_extras").select("id, extra_id, quantity").eq("action_id", job.id).order("created_at"),
     clientOrg ? db.from("organizations").select("name").eq("id", clientOrg).maybeSingle() : { data: null },
+    db.from("invoice_jobs").select("invoice_id, invoice:invoices(reference)").eq("action_id", job.id).maybeSingle(),
   ]);
   if (manualRes.error) return null; // before 050
   const manual = (manualRes.data ?? []) as { id: string; extra_id: string; quantity: number }[];
   const label = new Map(((types ?? []) as { code: string; label: string }[]).map((t) => [t.code, t.label]));
-  const quote = quoteJob(book, job, manual, (c) => label.get(c) ?? c, (t) => SLA_TIER_LABEL[t] ?? t);
+  const quote = quoteJob(book, { ...job, agreed_cents: agreedCents(job, request) }, manual, (c) => label.get(c) ?? c, (t) => SLA_TIER_LABEL[t] ?? t);
   const addable = book.extras.filter((e) => e.counting === "manual" && extraTerms(book, e.id).price_cents);
   const extraName = new Map(book.extras.map((e) => [e.id, e]));
 
@@ -41,7 +47,18 @@ export async function JobPrice({ orgId, job }: { orgId: string; job: Job }) {
     <section className="overflow-hidden rounded-xl border border-stone-200 bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/60 px-4 py-2.5">
         <span className="text-[13px] font-semibold text-stone-900">Price · {client?.name ? `${client.name}, ` : ""}{quote.listLabel.toLowerCase()}</span>
-        <span className="text-[12px] text-stone-400">excl. VAT</span>
+        <span className="text-[12px] text-stone-400">
+          {billed && (
+            <>
+              On invoice{" "}
+              <Link href={`/dashboard/invoices/${billed.invoice_id}`} className="font-medium text-stone-700 underline">
+                {billed.invoice?.reference ?? "open"}
+              </Link>
+              {" · "}
+            </>
+          )}
+          excl. VAT
+        </span>
       </div>
       <dl className="divide-y divide-stone-100">
         {quote.lines.map((l, i) => (

@@ -1,6 +1,8 @@
 import { formatDay, formatMoney } from "@/lib/format";
+import Link from "next/link";
 import { Receipt } from "lucide-react";
 import {
+  getBillable,
   getStaffInvoices,
   getClientOrganizations,
   downloadStaffInvoice,
@@ -9,6 +11,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { RaiseInvoicePanel } from "./raise-invoice-panel";
 import { InvoiceActions } from "./invoice-actions";
 import { PageHeader } from "@/components/page-header";
+import { ToInvoice } from "./to-invoice";
+import { BillingDetails } from "./billing-details";
 
 const STATUS_STYLE: Record<string, string> = {
   draft: "border-stone-200 bg-stone-50 text-stone-600",
@@ -37,15 +41,24 @@ function formatDate(date: string | null) {
 export default async function StaffInvoicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ success?: string; error?: string }>;
+  searchParams: Promise<{ success?: string; error?: string; tab?: string; org?: string }>;
 }) {
-  const { success, error } = await searchParams;
+  const { success, error, tab, org } = await searchParams;
 
   // Both of these redirect non-staff to /dashboard before returning.
-  const [invoices, clients] = await Promise.all([
+  const [invoices, clients, billable] = await Promise.all([
     getStaffInvoices(),
     getClientOrganizations(),
+    getBillable(),
   ]);
+  const ready = (billable ?? []).reduce((n, g) => n + g.jobs.length, 0);
+  const readyCents = (billable ?? []).reduce((n, g) => n + g.netCents, 0);
+  const view = tab === "to-invoice" || tab === "billing" ? tab : "all";
+  const tabs = [
+    { key: "all", label: "Invoices", href: "/dashboard/invoices" },
+    { key: "to-invoice", label: ready ? `To invoice (${ready})` : "To invoice", href: "/dashboard/invoices?tab=to-invoice" },
+    { key: "billing", label: "Billing details", href: "/dashboard/invoices?tab=billing" },
+  ];
 
   const outstanding = invoices
     .filter((i) => i.status === "sent")
@@ -74,8 +87,38 @@ export default async function StaffInvoicesPage({
         </div>
       )}
 
-      {invoices.length > 0 && (
+      <div className="mt-5 flex gap-5 border-b border-stone-200">
+        {tabs.map((t) => (
+          <Link
+            key={t.key}
+            href={t.href}
+            className={`-mb-px border-b-2 pb-2.5 text-[13px] font-medium ${
+              view === t.key ? "border-stone-900 text-stone-900" : "border-transparent text-stone-500 hover:text-stone-800"
+            }`}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </div>
+
+      {view !== "all" && billable === null && (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
+          Invoicing from jobs needs the database update <span className="font-mono">051_job_invoices.sql</span>. Run it in the Supabase SQL editor.
+        </div>
+      )}
+      {view === "to-invoice" && billable && <ToInvoice groups={billable} />}
+      {view === "billing" && billable && <BillingDetails clients={clients} selected={org} />}
+
+      {view === "all" && (
+        <>
+      {(invoices.length > 0 || ready > 0) && (
         <div className="mt-6 flex flex-wrap gap-6">
+          <div>
+            <p className="text-xs text-stone-500">Ready to invoice, excl. VAT</p>
+            <p className="mt-0.5 font-[family-name:var(--font-heading)] text-xl font-bold tracking-tight text-stone-900">
+              {money(readyCents, "EUR")}
+            </p>
+          </div>
           <div>
             <p className="text-xs text-stone-500">Outstanding</p>
             <p className="mt-0.5 font-[family-name:var(--font-heading)] text-xl font-bold tracking-tight text-stone-900">
@@ -131,9 +174,13 @@ export default async function StaffInvoicesPage({
                       {invoice.organization_name ?? "—"}
                     </td>
                     <td className="px-3.5 py-2.5">
-                      <p className="font-medium text-stone-900">
-                        {invoice.reference}
-                      </p>
+                      {invoice.from_jobs ? (
+                        <Link href={`/dashboard/invoices/${invoice.id}`} className="font-medium text-stone-900 underline decoration-stone-300 underline-offset-2 hover:decoration-stone-900">
+                          {invoice.reference}
+                        </Link>
+                      ) : (
+                        <p className="font-medium text-stone-900">{invoice.reference}</p>
+                      )}
                       {invoice.notes && (
                         <p className="mt-0.5 max-w-[220px] truncate text-xs text-stone-500">
                           {invoice.notes}
@@ -184,6 +231,7 @@ export default async function StaffInvoicesPage({
                           id={invoice.id}
                           status={invoice.status}
                           reference={invoice.reference}
+                          fromJobs={invoice.from_jobs}
                         />
                       </div>
                     </td>
@@ -193,6 +241,8 @@ export default async function StaffInvoicesPage({
             </tbody>
           </table>
         </div>
+      )}
+        </>
       )}
     </div>
   );

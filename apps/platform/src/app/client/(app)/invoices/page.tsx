@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   downloadInvoice,
   getClientInvoices,
@@ -95,9 +96,13 @@ export default async function InvoicesPage({
                 return (
                   <tr key={invoice.id}>
                     <td className="px-5 py-4">
-                      <p className="font-medium text-portal-text">
-                        {invoice.reference}
-                      </p>
+                      {invoice.from_jobs ? (
+                        <Link href={`/client/invoices/${invoice.id}`} className="font-medium text-portal-text underline underline-offset-2">
+                          {invoice.reference}
+                        </Link>
+                      ) : (
+                        <p className="font-medium text-portal-text">{invoice.reference}</p>
+                      )}
                       {invoice.notes && (
                         <p className="mt-0.5 truncate text-xs text-portal-dim">
                           {invoice.notes}
@@ -130,6 +135,11 @@ export default async function InvoicesPage({
                       {money(invoice.amount_cents, invoice.currency)}
                     </td>
                     <td className="px-5 py-4 text-right">
+                      {invoice.from_jobs && (
+                        <Link href={`/client/invoices/${invoice.id}`} className={buttonSecondary}>
+                          View
+                        </Link>
+                      )}
                       {invoice.has_pdf && (
                         <DownloadButton
                           id={invoice.id}

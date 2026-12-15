@@ -28,24 +28,29 @@ export function InvoiceActions({
   id,
   status,
   reference,
+  fromJobs = false,
 }: {
   id: string;
   status: Status;
   reference: string;
+  /** Built from jobs: deleting or cancelling frees them, nothing reopens. */
+  fromJobs?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const deletes = fromJobs && status === "draft";
+  const steps = fromJobs && status === "void" ? [] : NEXT[status];
 
   if (confirming) {
     return (
       <form action={setInvoiceStatus} className="flex items-center gap-1.5">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="status" value="void" />
-        <span className="text-[11px] text-stone-500">Cancel {reference}?</span>
+        <span className="text-[11px] text-stone-500">{deletes ? "Delete" : "Cancel"} {reference}?</span>
         <SubmitButton
           pendingLabel="…"
           className="rounded-full bg-red-600 px-3 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-red-700"
         >
-          Cancel it
+          {deletes ? "Delete it" : "Cancel it"}
         </SubmitButton>
         <button
           type="button"
@@ -60,7 +65,7 @@ export function InvoiceActions({
 
   return (
     <div className="flex items-center gap-1.5">
-      {NEXT[status].map((next) =>
+      {steps.map((next) =>
         next.status === "void" ? (
           <button
             key={next.status}
@@ -68,7 +73,7 @@ export function InvoiceActions({
             onClick={() => setConfirming(true)}
             className="cursor-pointer rounded-full border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-medium text-stone-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700"
           >
-            {next.label}
+            {deletes ? "Delete draft" : next.label}
           </button>
         ) : (
           <form key={next.status} action={setInvoiceStatus}>

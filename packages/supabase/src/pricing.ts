@@ -108,7 +108,23 @@ export type PricedJob = {
   actual_start?: string | null;
   actual_end?: string | null;
   distance_km?: number | string | null;
+  /** What the client accepted when they asked; wins over today's lists. */
+  agreed_cents?: number | null;
 };
+
+/**
+ * The price a client locked in with their request. It holds as long as the job
+ * is still the service and tier they asked for; if staff changed either, the
+ * price lists apply again.
+ */
+export function agreedCents(
+  job: { action_type: string; priority: string; estimated_cost?: number | string | null },
+  request: { action_type: string; priority: string } | null | undefined,
+): number | null {
+  if (!request || job.estimated_cost == null) return null;
+  if (request.action_type !== job.action_type || request.priority !== job.priority) return null;
+  return Math.round(Number(job.estimated_cost) * 100);
+}
 
 /** Hours on site, once the job is done; before then extras are not counted. */
 export function onSiteHours(job: PricedJob): number {
@@ -123,7 +139,8 @@ export function quoteJob(
   typeLabel: (code: string) => string,
   tierLabel: (tier: string) => string,
 ): Quote {
-  const base = basePrice(book, job.action_type, job.priority);
+  const listed = basePrice(book, job.action_type, job.priority);
+  const base = job.agreed_cents != null ? { cents: job.agreed_cents, source: "agreed" as const } : listed;
   const lines: QuoteLine[] = [
     {
       label: `${typeLabel(job.action_type)} · ${tierLabel(job.priority)}`,
@@ -131,7 +148,14 @@ export function quoteJob(
       unit: "job",
       unitCents: base.cents,
       cents: base.cents,
-      note: base.source === "default" ? "website price, no price list sets one" : undefined,
+      note:
+        base.source === "agreed"
+          ? base.cents !== listed.cents
+            ? "price agreed when requested"
+            : undefined
+          : base.source === "default"
+            ? "website price, no price list sets one"
+            : undefined,
     },
   ];
   for (const ex of book.extras) {
@@ -155,11 +179,4 @@ export function quoteJob(
     totalCents: lines.reduce((s, l) => s + l.cents, 0),
     listLabel: book.own ? "Client price list" : book.standard ? "Fox standard price list" : "Website prices",
   };
-}
-
-/** The client org a job is for: the org of the client request it came from. */
-export async function clientOrgOfJob(db: Db, job: { client_request_id?: string | null }): Promise<string | null> {
-  if (!job.client_request_id) return null;
-  const { data } = await db.from("actions").select("organization_id").eq("id", job.client_request_id).maybeSingle();
-  return data?.organization_id ?? null;
 }
