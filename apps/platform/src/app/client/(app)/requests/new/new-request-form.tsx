@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Building2, Send, Wrench } from "lucide-react";
 import {
@@ -27,13 +27,17 @@ import {
  * instead of redirecting, and each field takes its default from what came
  * back. A successful submit still redirects to the list.
  */
-export function NewRequestForm({ submissionKey }: { submissionKey: string }) {
+/** service type → SLA tier code → price in euros, from the client's price list. */
+export type RequestPrices = Record<string, Record<string, number>>;
+
+export function NewRequestForm({ submissionKey, prices }: { submissionKey: string; prices?: RequestPrices }) {
   const [state, formAction] = useActionState<RequestFormState, FormData>(
     submitClientRequest,
     null,
   );
   const v = state?.values ?? {};
   const tier = v.sla_tier ?? "standard";
+  const [service, setService] = useState(v.service_type ?? "maintenance");
 
   return (
     <form action={formAction} className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
@@ -121,7 +125,7 @@ export function NewRequestForm({ submissionKey }: { submissionKey: string }) {
           <div className="flex flex-col gap-4">
             <div>
               <label htmlFor="service_type" className={labelCls}>Service type *</label>
-              <select id="service_type" name="service_type" required defaultValue={v.service_type ?? "maintenance"} className={inputCls}>
+              <select id="service_type" name="service_type" required value={service} onChange={(e) => setService(e.target.value)} className={inputCls}>
                 {SERVICE_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -142,7 +146,7 @@ export function NewRequestForm({ submissionKey }: { submissionKey: string }) {
                       <span className="block text-sm font-bold text-portal-text">{o.label}</span>
                       <span className="block text-[12px] text-portal-dim">{o.response}</span>
                     </span>
-                    <span className="font-mono text-sm font-semibold text-portal-text">{formatMoney(o.price)}</span>
+                    <span className="font-mono text-sm font-semibold text-portal-text">{formatMoney(prices?.[service]?.[o.value] ?? o.price)}</span>
                   </label>
                 ))}
               </div>

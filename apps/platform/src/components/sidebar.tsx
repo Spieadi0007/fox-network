@@ -43,7 +43,10 @@ const GROUPS: NavGroup[] = [
   {
     heading: "Finance",
     foxStaffOnly: true,
-    items: [{ href: "/dashboard/invoices", label: "Invoices" }],
+    items: [
+      { href: "/dashboard/invoices", label: "Invoices" },
+      { href: "/dashboard/pricing", label: "Price lists" },
+    ],
   },
   {
     heading: "Resources",

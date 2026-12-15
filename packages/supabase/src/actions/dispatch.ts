@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createServerClient } from "../client/server";
 import { geocode } from "../geocode";
-import { JOB_FIELDS, jobSite, loadRoster, offerToBest, rank } from "../dispatch";
+import { JOB_FIELDS, assignJob, jobSite, loadRoster, offerToBest, rank, rankJob } from "../dispatch";
 
 const OPEN = ["pending", "scheduled", "in_progress", "blocked"];
 const BOARD = "/dashboard/dispatch";
@@ -57,12 +57,9 @@ export async function assignTechnician(f: FormData) {
   const to = back(f, `/dashboard/actions/${id}`);
   const c = await context();
   if (!c || !isStaff(c.role)) done(to, { error: "Only managers and admins can dispatch." });
-  const { data, error } = await c.db
-    .from("actions")
-    .update({ assigned_to: tech || null })
-    .eq("id", id)
-    .eq("organization_id", c.orgId)
-    .select("id");
+  const ranking = tech ? await rankJob(c.db, c.orgId, id) : null;
+  const pick = ranking?.candidates.find((x) => x.id === tech) ?? (tech ? { id: tech, km: null } : null);
+  const { data, error } = await assignJob(c.db, id, pick);
   if (error || !data?.length) done(to, { error: "Couldn't assign this job." });
   done(to, { success: tech ? "Job offered" : "Job unassigned" });
 }
@@ -95,7 +92,7 @@ export async function dispatchAll(f: FormData) {
     geocodes += 1;
     const r = rank(j as never, site, roster);
     if (!r.best) continue;
-    const { error } = await c.db.from("actions").update({ assigned_to: r.best.id }).eq("id", j.id);
+    const { error } = await assignJob(c.db, j.id, r.best);
     if (error) continue;
     offered += 1;
     // Taken for the rest of this run.

@@ -1,3 +1,4 @@
+import { clientPrices } from "../client-prices";
 import { redirect, notFound } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { getAuthUser } from "@/lib/auth";
@@ -187,6 +188,7 @@ export default async function ClientRequestDetail({
 
       {isPending ? (
         <EditRequestForm
+          prices={await clientPrices()}
           requestId={action.id}
           networkText={networkText}
           defaults={{

@@ -22,6 +22,7 @@ import { Timeline } from "./timeline";
 import { JOB_STAGE_LABEL, SLA_TIER_LABEL, jobStage, slaState } from "@fox/shared";
 import { SlaBadge } from "@/components/sla-badge";
 import { DispatchRanking } from "@/components/dispatch-ranking";
+import { JobPrice } from "@/components/job-price";
 import { rankJob } from "@fox/supabase/dispatch";
 import { createServerClient } from "@fox/supabase/client/server";
 
@@ -120,6 +121,8 @@ export default async function ActionDetailPage({
           <DispatchRanking ranking={ranking} assignedTo={action.assigned_to ?? null} back={`/dashboard/actions/${action.id}`} />
         </section>
       )}
+
+      {staff && action.status !== "cancelled" && <JobPrice orgId={user.organizationId} job={action} />}
 
       <Visits actionId={action.id} />
 

@@ -15,6 +15,7 @@ import {
   MapPin,
   Cpu,
   Map,
+  Tag,
 } from "lucide-react";
 import { signOut } from "@fox/supabase/auth/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -38,6 +39,7 @@ const NAV = [
       { href: "/client/library/spare-parts", label: "Spare parts", icon: Wrench },
     ],
   },
+  { href: "/client/prices", label: "Prices", icon: Tag },
   { href: "/client/invoices", label: "Invoices", icon: Receipt },
 ] as const;
 

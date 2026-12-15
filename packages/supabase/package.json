@@ -36,7 +36,9 @@
     "./actions/geocode": "./src/actions/geocode.ts",
     "./actions/resources": "./src/actions/resources.ts",
     "./actions/dispatch": "./src/actions/dispatch.ts",
-    "./dispatch": "./src/dispatch.ts"
+    "./dispatch": "./src/dispatch.ts",
+    "./actions/pricing": "./src/actions/pricing.ts",
+    "./pricing": "./src/pricing.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
