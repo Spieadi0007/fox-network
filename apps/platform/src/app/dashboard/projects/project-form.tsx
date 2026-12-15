@@ -19,6 +19,8 @@ import { createProject, updateProject } from "@fox/supabase/actions/projects";
 import type { Project, Location, CustomFieldDefinition, FieldRequirementOverride, ConfigurableFieldOption } from "@fox/supabase";
 import { CustomFieldsRenderer, extractCustomFields } from "@/components/custom-fields-renderer";
 import { Field } from "@/components/ui/field";
+import { SaveErrorNote } from "@/components/save-error-note";
+import { saveError } from "@/lib/save-error";
 import { Loader2 } from "lucide-react";
 
 const fi = "h-12 rounded-xl border-stone-200 px-4 text-sm placeholder:text-stone-400 shadow-none";
@@ -86,6 +88,7 @@ export function ProjectForm({
   const projectStatuses = resolveOptions("project_status", fieldOptions);
   const priorities = resolveOptions("priority", fieldOptions);
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const isEdit = !!project;
   const formRef = useRef<HTMLFormElement>(null);
@@ -112,6 +115,7 @@ export function ProjectForm({
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const tagsRaw = (form.get("tags") as string) || "";
+    setError(null);
 
     startTransition(async () => {
       const values = {
@@ -132,13 +136,13 @@ export function ProjectForm({
         custom_fields: extractCustomFields(form, customFieldDefinitions),
       };
 
-      if (isEdit) {
-        await updateProject(project!.id, values);
-        router.push(`/dashboard/projects/${project!.id}`);
-      } else {
-        await createProject(values);
-        router.push("/dashboard/projects");
+      // Leaving on a failed save would lose what was typed without a word.
+      const failed = await saveError(() => (isEdit ? updateProject(project!.id, values) : createProject(values)));
+      if (failed) {
+        setError(failed);
+        return;
       }
+      router.push(isEdit ? `/dashboard/projects/${project!.id}` : "/dashboard/projects");
       router.refresh();
     });
   }
@@ -294,6 +298,8 @@ export function ProjectForm({
               />
             </div>
           )}
+
+          <SaveErrorNote message={error} />
 
           <div className="flex justify-end mt-8">
             <Button

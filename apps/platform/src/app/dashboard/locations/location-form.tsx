@@ -18,6 +18,8 @@ import { createLocation, updateLocation } from "@fox/supabase/actions/locations"
 import type { Location, CustomFieldDefinition, FieldRequirementOverride, ConfigurableFieldOption } from "@fox/supabase";
 import { CustomFieldsRenderer, extractCustomFields } from "@/components/custom-fields-renderer";
 import { Field } from "@/components/ui/field";
+import { SaveErrorNote } from "@/components/save-error-note";
+import { saveError } from "@/lib/save-error";
 import { Loader2 } from "lucide-react";
 
 const fi = "h-12 rounded-xl border-stone-200 px-4 text-sm placeholder:text-stone-400 shadow-none";
@@ -85,6 +87,7 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
   const criticalityOptions = resolveOptions("criticality", fieldOptions);
 
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const isEdit = !!location;
   const formRef = useRef<HTMLFormElement>(null);
@@ -111,6 +114,7 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const tagsRaw = (form.get("tags") as string) || "";
+    setError(null);
 
     startTransition(async () => {
       const values = {
@@ -137,13 +141,13 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
         custom_fields: extractCustomFields(form, customFieldDefinitions),
       };
 
-      if (isEdit) {
-        await updateLocation(location!.id, values);
-        router.push(`/dashboard/locations/${location!.id}`);
-      } else {
-        await createLocation(values);
-        router.push("/dashboard/locations");
+      // Leaving on a failed save would lose what was typed without a word.
+      const failed = await saveError(() => (isEdit ? updateLocation(location!.id, values) : createLocation(values)));
+      if (failed) {
+        setError(failed);
+        return;
       }
+      router.push(isEdit ? `/dashboard/locations/${location!.id}` : "/dashboard/locations");
       router.refresh();
     });
   }
@@ -352,6 +356,8 @@ export function LocationForm({ location, customFieldDefinitions = [], fieldOverr
               />
             </div>
           )}
+
+          <SaveErrorNote message={error} />
 
           <div className="flex justify-end mt-8">
             <Button

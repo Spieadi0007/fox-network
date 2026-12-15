@@ -1,6 +1,7 @@
 "use client";
 import { formatDay, isoToParisLocal, savedMoment } from "@/lib/format";
 import { saveError } from "@/lib/save-error";
+import { SaveErrorNote } from "@/components/save-error-note";
 
 import { useTransition, useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -444,11 +445,7 @@ export function ActionForm({
             </div>
           )}
 
-          {error && (
-            <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+          <SaveErrorNote message={error} />
 
           <div className="flex justify-end mt-8">
             <Button
