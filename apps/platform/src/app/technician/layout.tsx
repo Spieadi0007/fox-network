@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createServerClient } from "@fox/supabase/client/server";
 import { signOut } from "@fox/supabase/auth/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { TechTabs } from "./tech-tabs";
 
 export default async function TechnicianLayout({
   children,
@@ -52,9 +53,11 @@ export default async function TechnicianLayout({
           </div>
         </header>
 
-        <main className="px-5 pb-16 pt-5" data-first-name={firstName}>
+        {/* Bottom padding clears the tab bar (3.5rem) as well as the old gap. */}
+        <main className="px-5 pb-32 pt-5" data-first-name={firstName}>
           {children}
         </main>
+        <TechTabs />
       </div>
     </div>
   );

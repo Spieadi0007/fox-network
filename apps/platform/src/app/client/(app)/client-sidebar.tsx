@@ -12,6 +12,8 @@ import {
   FileText,
   Wrench,
   Receipt,
+  MapPin,
+  Cpu,
 } from "lucide-react";
 import { signOut } from "@fox/supabase/auth/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -20,6 +22,8 @@ import { cn } from "@/lib/cn";
 const NAV = [
   { href: "/client/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/client/requests", label: "Requests", icon: ClipboardList },
+  { href: "/client/locations", label: "Locations", icon: MapPin },
+  { href: "/client/assets", label: "Assets", icon: Cpu },
   {
     href: "/client/library/sops",
     label: "Library",
