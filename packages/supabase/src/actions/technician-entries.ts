@@ -55,18 +55,22 @@ function parisLocalToISO(v: string): string | null {
   const [y, mo, d, h, mi] = m.slice(1).map(Number);
   // Guess UTC, see what Paris reads at that instant, correct by the difference.
   const guess = Date.UTC(y, mo - 1, d, h, mi);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(guess));
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  const seen = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
-  return new Date(guess - (seen - guess)).toISOString();
+  const offset = (at: number) => {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(at));
+    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+    return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute")) - at;
+  };
+  // Twice: on the nights the clocks change, the first answer can land on the
+  // other side of the change, where the offset differs.
+  return new Date(guess - offset(guess - offset(guess))).toISOString();
 }
 
 export async function submitFieldEntry(

@@ -104,7 +104,33 @@ export function parisLocalToISO(v: string | null | undefined): string | null {
   const [, y, mo, d, h, mi] = m.map(Number) as unknown as number[];
   // Guess UTC, see what Paris reads at that instant, correct by the difference.
   const guess = Date.UTC(y, mo - 1, d, h, mi);
-  const parts = new Intl.DateTimeFormat("en-GB", {
+  const offset = (at: number) => {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(at));
+    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+    return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute")) - at;
+  };
+  // Twice: on the nights the clocks change, the first answer can land on the
+  // other side of the change, where the offset differs.
+  return new Date(guess - offset(guess - offset(guess))).toISOString();
+}
+
+/**
+ * The other way round: a stored moment as the "YYYY-MM-DDTHH:MM" a
+ * <input type="datetime-local"> wants, on a Paris clock.
+ */
+export function isoToParisLocal(v: DateInput): string {
+  const d = toDate(v);
+  if (!d) return "";
+  // sv-SE writes "2026-12-09 10:00".
+  return new Intl.DateTimeFormat("sv-SE", {
     timeZone: TIME_ZONE,
     year: "numeric",
     month: "2-digit",
@@ -112,8 +138,23 @@ export function parisLocalToISO(v: string | null | undefined): string | null {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(new Date(guess));
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  const seen = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
-  return new Date(guess - (seen - guess)).toISOString();
+  })
+    .format(d)
+    .replace(" ", "T");
+}
+
+/** The calendar day in Paris, "YYYY-MM-DD", for comparing days. */
+export function parisDay(v: DateInput): string {
+  return isoToParisLocal(v).slice(0, 10);
+}
+
+/**
+ * What to save for a datetime-local field. One nobody touched keeps the stored
+ * moment exactly: the field has no seconds, and an hour that happens twice
+ * when the clocks go back can't be told apart.
+ */
+export function savedMoment(input: FormDataEntryValue | null, stored: string | null | undefined): string | null {
+  const v = typeof input === "string" ? input : "";
+  if (stored && v === isoToParisLocal(stored)) return stored;
+  return parisLocalToISO(v);
 }

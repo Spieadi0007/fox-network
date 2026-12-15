@@ -10,7 +10,7 @@ import { getAllClientRequests } from "@fox/supabase/actions/client-requests";
 import { getStaffInvoices } from "@fox/supabase/actions/staff-invoices";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
-import { formatDay, formatMoney } from "@/lib/format";
+import { formatDay, formatMoney, parisDay } from "@/lib/format";
 import { MapPin, FolderKanban, Zap, Package, ArrowRight, CheckCircle2 } from "lucide-react";
 
 type Row = Record<string, unknown>;
@@ -50,14 +50,14 @@ export default async function DashboardPage() {
     foxStaff ? getStaffInvoices() : Promise.resolve([]),
   ]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = parisDay(new Date());
   const allActions = (actions ?? []) as Row[];
   const openActions = allActions.filter((a) => OPEN_ACTION.has(a.status as string));
   const openProjects = ((projects ?? []) as Row[]).filter((p) => OPEN_PROJECT.has(p.status as string));
 
   const pendingRequests = ((requests.data ?? []) as Row[]).filter((r) => r.approval_status === "pending");
   const unassigned = openActions.filter((a) => !a.assigned_to);
-  const overdueActions = openActions.filter((a) => a.due_date && (a.due_date as string).slice(0, 10) < today);
+  const overdueActions = openActions.filter((a) => a.due_date && parisDay(a.due_date as string) < today);
   const overdueInvoices = invoices.filter((i) => i.is_overdue);
   const overdueTotal = overdueInvoices.reduce((sum, i) => sum + i.amount_cents, 0);
 
