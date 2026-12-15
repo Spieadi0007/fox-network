@@ -2,10 +2,25 @@
 
 import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
-import { createAnonClient } from "@/lib/supabase";
-import { sendTechnicianToAirtable, type TechnicianRecord } from "@/lib/airtable";
+import { createAnonClient, createServiceClient } from "@/lib/supabase";
+import {
+  sendTechnicianToAirtable,
+  type TechnicianAttachment,
+  type TechnicianRecord,
+} from "@/lib/airtable";
 import { routing, type Locale } from "@/i18n/routing";
 import { site } from "@/lib/site";
+import { sendEmail } from "@/lib/email";
+import { buildTechnicianConfirmation } from "./confirmation-email";
+import {
+  MAX_QUALIFICATIONS,
+  MAX_QUALIFICATION_LENGTH,
+  BUCKET,
+  MAX_DOCUMENTS,
+  applicationFolder,
+  isApplicationId,
+  normalizeLinkedIn,
+} from "./documents";
 
 export type TechnicianState = {
   status: "idle" | "success" | "error";
@@ -14,14 +29,13 @@ export type TechnicianState = {
   fieldErrors?: Record<string, string>;
   /** What was typed, so a failed submit doesn't make someone retype it. */
   values?: Record<string, string>;
-  workTypes?: string[];
+  qualifications?: string[];
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Digits, spaces and the usual separators, at least 6 digits in all.
 const PHONE = /^\+?[\d\s().-]{6,}$/;
 
-const WORK_TYPES = new Set(["lockers", "atms", "ev_chargers", "other"]);
 const EXPERIENCE = new Set(["under_2", "2_5", "5_10", "10_plus"]);
 
 /**
@@ -48,13 +62,9 @@ export async function registerTechnician(
     [
       "firstName", "lastName", "email", "phone",
       "city", "address", "postcode", "countryCode", "lat", "lon",
-      "experience",
+      "experience", "linkedin",
     ].map((k) => [k, raw(k)]),
   );
-  const workTypes = formData
-    .getAll("workTypes")
-    .map(String)
-    .filter((w) => WORK_TYPES.has(w));
 
   const fieldErrors: Record<string, string> = {};
   if (!values.firstName) fieldErrors.firstName = t("errorRequired");
@@ -66,10 +76,35 @@ export async function registerTechnician(
     fieldErrors.phone = t("errorPhone");
   }
   if (!values.city) fieldErrors.city = t("errorCity");
-  if (workTypes.length === 0) fieldErrors.workTypes = t("errorWorkTypes");
+
+  // Additional info, all optional.
+  // Typed freely; blanks and repeats dropped.
+  const qualifications = [
+    ...new Map(
+      formData
+        .getAll("qualifications")
+        .map((q) => String(q).trim().slice(0, MAX_QUALIFICATION_LENGTH))
+        .filter(Boolean)
+        .map((q) => [q.toLowerCase(), q] as const),
+    ).values(),
+  ].slice(0, MAX_QUALIFICATIONS);
+  const linkedin = values.linkedin ? normalizeLinkedIn(values.linkedin) : null;
+  if (values.linkedin && !linkedin) fieldErrors.linkedin = t("errorLinkedin");
+
+  // The browser has already put any files in storage, under this id's folder;
+  // here we only take paths that belong to it.
+  const submittedId = raw("applicationId");
+  const id = isApplicationId(submittedId) ? submittedId : crypto.randomUUID();
+  const ours = (key: string) =>
+    formData
+      .getAll(key)
+      .map(String)
+      .filter((p) => p.startsWith(applicationFolder(id)) && !p.includes(".."));
+  const resumePath = ours("resumePath")[0] ?? null;
+  const documentPaths = ours("documentPaths").slice(0, MAX_DOCUMENTS);
 
   if (Object.keys(fieldErrors).length > 0) {
-    return { status: "error", fieldErrors, values, workTypes };
+    return { status: "error", fieldErrors, values, qualifications };
   }
 
   const num = (v: string) => (v && Number.isFinite(Number(v)) ? Number(v) : null);
@@ -84,14 +119,21 @@ export async function registerTechnician(
     countryCode: values.countryCode ? values.countryCode.toUpperCase().slice(0, 2) : null,
     latitude: num(values.lat),
     longitude: num(values.lon),
-    workTypes,
+    linkedin,
+    qualifications,
     experience: EXPERIENCE.has(values.experience) ? values.experience : null,
     locale,
   };
 
+  const supabase = createAnonClient();
+
   try {
-    const supabase = createAnonClient();
     const { error } = await supabase.from("technician_applications").insert({
+      id,
+      linkedin_url: alert.linkedin,
+      qualifications: alert.qualifications,
+      resume_path: resumePath,
+      document_paths: documentPaths,
       first_name: alert.firstName,
       last_name: alert.lastName,
       email: alert.email,
@@ -102,7 +144,6 @@ export async function registerTechnician(
       country_code: alert.countryCode,
       latitude: alert.latitude,
       longitude: alert.longitude,
-      work_types: alert.workTypes,
       experience: alert.experience,
       locale: alert.locale,
     });
@@ -113,11 +154,56 @@ export async function registerTechnician(
       status: "error",
       message: t("errorGeneric", { email: site.contactEmail }),
       values,
-      workTypes,
+      qualifications,
     };
   }
 
-  after(() => sendTechnicianToAirtable(alert));
+  // Both go after the response: the copy to Airtable (whose automation posts
+  // to Slack) and the "thanks, we'll call you" email to the technician.
+  after(async () => {
+    await Promise.all([
+      fileLinks(resumePath, documentPaths).then((files) => sendTechnicianToAirtable(alert, files)),
+      sendEmail(
+        buildTechnicianConfirmation({ to: alert.email, firstName: alert.firstName, locale }),
+      ).then((r) => {
+        if (!r.sent) console.error("technician confirmation email not sent:", r.reason);
+      }),
+    ]);
+  });
 
   return { status: "success" };
+}
+
+/**
+ * Links Airtable can copy the files from. The bucket is private, so these
+ * are signed for a day with the service role; without it, the files stay in
+ * Supabase only and the team opens them from there.
+ */
+async function fileLinks(
+  resumePath: string | null,
+  documentPaths: string[],
+): Promise<TechnicianAttachment[]> {
+  const all = [
+    ...(resumePath ? [{ kind: "resume" as const, path: resumePath }] : []),
+    ...documentPaths.map((path) => ({ kind: "document" as const, path })),
+  ];
+  if (all.length === 0) return [];
+  const admin = createServiceClient();
+  if (!admin) {
+    console.error("SUPABASE_SERVICE_ROLE_KEY is not set; files not attached in Airtable.");
+    return [];
+  }
+  const { data, error } = await admin.storage
+    .from(BUCKET)
+    .createSignedUrls(all.map((f) => f.path), 60 * 60 * 24);
+  if (error || !data) {
+    console.error("could not sign technician file links", error?.message);
+    return [];
+  }
+  return all.flatMap((f, i) => {
+    const url = data[i]?.signedUrl;
+    // Strip "<kind>-<n>-" back off: Airtable shows the name.
+    const filename = f.path.split("/").pop()!.replace(/^(resume|document)-\d+-/, "");
+    return url ? [{ kind: f.kind, url, filename }] : [];
+  });
 }

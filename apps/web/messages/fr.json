@@ -518,13 +518,6 @@
       "addressPlaceholder": "Numéro et rue à {city}",
       "addressPlaceholderNoCity": "Choisissez d'abord une ville, ou tapez votre rue",
       "noResults": "Aucun résultat. Continuez à taper, ou laissez tel quel.",
-      "workTypes": "Sur quoi intervenez-vous ?",
-      "work": {
-        "lockers": "Consignes colis",
-        "atms": "DAB",
-        "ev_chargers": "Bornes de recharge",
-        "other": "Autres équipements"
-      },
       "experience": "Années d'expérience",
       "experiencePlaceholder": "Choisir",
       "years": {
@@ -540,11 +533,33 @@
       "errorEmail": "Saisissez une adresse e-mail valide.",
       "errorPhone": "Saisissez un numéro de téléphone valide.",
       "errorCity": "Indiquez votre ville.",
-      "errorWorkTypes": "Choisissez au moins une option.",
       "errorGeneric": "Impossible d'enregistrer vos informations. Réessayez, ou écrivez-nous à {email}.",
       "successTitle": "Vous êtes inscrit",
       "successBody": "Merci ! Nous vous recontactons dès qu'il y a du travail près de chez vous.",
-      "successBack": "Retour à FoxNetwork"
+      "successBack": "Retour à FoxNetwork",
+      "additionalTitle": "Informations complémentaires",
+      "linkedin": "Profil LinkedIn",
+      "linkedinPlaceholder": "linkedin.com/in/votre-nom",
+      "resume": "CV",
+      "documents": "Diplômes, habilitations et certifications",
+      "documentsHint": "Jusqu'à {max} fichiers.",
+      "filesHint": "PDF, Word ou photo.",
+      "errorLinkedin": "Ce lien ne ressemble pas à un profil LinkedIn.",
+      "errorFileType": "Utilisez un PDF, un document Word ou une photo.",
+      "errorTooManyFiles": "Jusqu'à {max} documents.",
+      "certifications": "Qualifications et habilitations",
+      "certs": {
+        "electrical": "Habilitation électrique",
+        "irve": "IRVE (bornes de recharge)",
+        "height": "Travail en hauteur",
+        "caces": "CACES (nacelle, chariot)",
+        "first_aid": "Sauveteur secouriste du travail (SST)"
+      },
+      "qualificationPlaceholder": "ex. Habilitation électrique B2V",
+      "qualificationAdd": "Ajouter",
+      "qualificationRemove": "Retirer {name}",
+      "errorUpload": "Un fichier n'a pas pu être envoyé. Réessayez, ou retirez-le pour envoyer sans.",
+      "uploading": "Envoi des fichiers…"
     }
   }
 }
