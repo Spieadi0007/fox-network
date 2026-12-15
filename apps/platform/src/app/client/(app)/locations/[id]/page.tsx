@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { createServerClient } from "@fox/supabase/client/server";
 import { getAuthUser } from "@/lib/auth";
 import { humanize } from "@/lib/format";
+import { ASSET_STATUS_LABEL } from "../../assets/status";
 import { Card, PageHeader, SectionLabel, buttonSecondary } from "../../portal-ui";
 import { LocationForm } from "../location-form";
 
@@ -59,7 +60,7 @@ export default async function ClientLocationPage({
                       {a.name}
                       {a.model ? <span className="font-normal text-portal-dim"> · {a.model}</span> : null}
                     </span>
-                    <span className="shrink-0 text-xs text-portal-dim">{humanize(a.status)}</span>
+                    <span className="shrink-0 text-xs text-portal-dim">{ASSET_STATUS_LABEL[a.status] ?? humanize(a.status)}</span>
                   </Link>
                 </li>
               ))}
