@@ -5,6 +5,7 @@ import { createServerClient } from "../client/server";
 import { sendEmail } from "../email/postmark";
 import { buildInvitationEmail } from "../email/invitation-email";
 import { invitationUrl } from "../email/app-url";
+import { emailKey } from "../email/email-key";
 
 export async function getOrgMembers(orgId: string) {
   const supabase = await createServerClient();
@@ -38,30 +39,30 @@ export async function inviteMember(
 ) {
   const supabase = await createServerClient();
 
-  // Check if email is already a member of this org
+  // Someone who already belongs to a company can't accept an invitation: it is
+  // only claimed by an account without one. Say so now instead of leaving it
+  // pending for ever. RLS limits what is visible here: Fox staff see every
+  // company's people, other organisations only their own.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: existing } = await (supabase as any)
     .from("profiles")
-    .select("id")
-    .eq("organization_id", orgId)
-    .ilike("email", email)
-    .limit(1);
+    .select("email, organization_id")
+    .eq("email_key", emailKey(email))
+    .not("organization_id", "is", null);
 
-  if (existing && existing.length > 0) {
-    return { data: null, error: { message: "This person is already a member of your organization." } };
-  }
-
-  // Someone who already has an account never passes through
-  // handle_new_user() again, so an invitation alone would sit pending for
-  // ever. If they exist and belong to no organisation, link them now.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: unlinked } = await (supabase as any)
-    .from("profiles")
-    .select("id")
-    .ilike("email", email)
-    .is("organization_id", null)
-    .limit(1)
-    .maybeSingle();
+  const member = existing?.find((p: any) => p.organization_id === orgId);
+  if (member) {
+    return { data: null, error: { message: `This person is already a member of your organization, as ${member.email}.` } };
+  }
+  if (existing?.length > 0) {
+    return {
+      data: null,
+      error: {
+        message: `${existing[0].email} already has an account with another company, so an invitation can't add them. Use a different email address.`,
+      },
+    };
+  }
 
   // A pending invitation for this address may already exist — including an
   // expired one, which the partial unique index still counts as pending. So
@@ -74,7 +75,7 @@ export async function inviteMember(
     .select("id")
     .eq("organization_id", orgId)
     .eq("status", "pending")
-    .ilike("email", email)
+    .eq("email_key", emailKey(email))
     .limit(1)
     .maybeSingle();
 
@@ -111,22 +112,9 @@ export async function inviteMember(
 
   if (error) return { data, error };
 
-  if (unlinked?.id) {
-    const { error: linkError } = await db
-      .from("profiles")
-      .update({ organization_id: orgId, role })
-      .eq("id", unlinked.id);
-
-    // A failure here is not fatal: the invitation stands, and the person
-    // will claim it on their next request via claim_pending_invitation().
-    if (!linkError) {
-      await db
-        .from("invitations")
-        .update({ status: "accepted" })
-        .eq("id", data.id);
-      data.status = "accepted";
-    }
-  }
+  // Someone with an account but no company joins on their next visit, through
+  // claim_pending_invitation(). An admin can't link them from here: RLS (038)
+  // only lets admins change people already in their own organisation.
 
   const emailResult = await sendInvitationEmail(supabase, orgId, invitedBy, data);
 
